@@ -1,0 +1,1 @@
+el suelo sea de color gris que atras del inicio haiga una pueta con la que se sale al exterior

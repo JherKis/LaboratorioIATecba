@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gato Equilibrista – Phaser</title>
+<meta name="claude:search" content="Juego de plataformas 2D hecho con Phaser 3. Un gato corre y salta sobre tejados de edificios generados al azar con antenas, tanques de agua y ventanas iluminadas, y recoge peces dorados. Parecido a un endless runner nocturno.">
+<style>
+  :root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html, body { height: 100%; margin: 0; background: #121629; color: #fffffe; font-family: system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  h1 { font-size: 1.3rem; color: #eebbc3; margin: 0 0 4px; }
+  p { font-size: .85rem; color: #b8c1ec; margin: 0 0 10px; text-align: center; padding: 0 8px; }
+  #game { width: 100%; max-width: 800px; }
+  canvas { border: 3px solid #eebbc3; border-radius: 10px; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
+</head>
+<body>
+<h1>Gato Equilibrista 2D</h1>
+<p>A / D o flechas: mover · SHIFT: correr · ESPACIO / W: saltar · R: reiniciar</p>
+<div id="game"></div>
+<script>
+const W = 800, H = 450, ROOF = 58; // ROOF = altura extra de la textura para objetos del tejado sin recortes
+
+const PALETAS = [
+  { muro: 0x2e365a, borde: 0xeebbc3, sombra: 0x232a47, luz: 0xffd166 }, // ladrillo azulado
+  { muro: 0x3b2f4a, borde: 0xff8fa3, sombra: 0x2c2239, luz: 0xffe29a }, // morado
+  { muro: 0x24405a, borde: 0x8ecae6, sombra: 0x1a3047, luz: 0xfff1b8 }, // moderno
+  { muro: 0x4a3a3a, borde: 0xf4a261, sombra: 0x382b2b, luz: 0xffc971 }  // ocre
+];
+
+/* ---------- FÁBRICA DE EDIFICIOS ---------- */
+// Dibuja un edificio completo en una textura: muro, cornisa, ventanas y objetos del tejado.
+function mezcla(a, b, t) {
+  const A = Phaser.Display.Color.IntegerToRGB(a), B = Phaser.Display.Color.IntegerToRGB(b);
+  return Phaser.Display.Color.GetColor(A.r + (B.r - A.r) * t, A.g + (B.g - A.g) * t, A.b + (B.b - A.b) * t);
+}
+
+// Versión profesional: degradados, iluminación, cornisa con dentículos, ventanas con brillo, carteles de neón y neblina
+function crearEdificio(scene, key, w, h, estilo) {
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const p = PALETAS[estilo % PALETAS.length];
+  const g = scene.make.graphics({ x: 0, y: 0, add: false });
+  const T = ROOF, ox = 2;
+  const claro = mezcla(p.muro, 0xffffff, 0.14), oscuro = mezcla(p.muro, 0x000000, 0.4);
+  const rnd = Phaser.Math.Between;
+
+  // Objetos del tejado con sombreado
+  const tipo = w < 80 ? 4 : rnd(0, 4), izq = rnd(0, 1) === 0; // los delgados llevan tejado limpio
+  const px = izq ? 12 : Math.max(w - 46, w * 0.65);
+  if (tipo === 0) {
+    g.lineStyle(2, 0xaab4d4); g.lineBetween(px + 14, T, px + 14, T - 40);
+    g.lineBetween(px + 6, T - 30, px + 22, T - 30); g.lineBetween(px + 9, T - 22, px + 19, T - 22);
+    g.fillStyle(0xe53170, 0.25); g.fillCircle(px + 14, T - 41, 7);
+    g.fillStyle(0xe53170); g.fillCircle(px + 14, T - 41, 2.5);
+  } else if (tipo === 1) {
+    g.fillStyle(0x4a3a2e); g.fillRect(px + 4, T - 10, 3, 10); g.fillRect(px + 24, T - 10, 3, 10);
+    g.fillStyle(0x8a705a); g.fillRect(px, T - 28, 31, 20);
+    g.fillStyle(0x000000, 0.25); g.fillRect(px + 22, T - 28, 9, 20);
+    g.fillStyle(0xffffff, 0.15); g.fillRect(px, T - 28, 3, 20);
+    g.fillStyle(0x5c4a3a); g.fillTriangle(px - 2, T - 28, px + 33, T - 28, px + 15, T - 38);
+  } else if (tipo === 2) {
+    g.fillStyle(0x7a5a5a); g.fillRect(px + 6, T - 30, 16, 30);
+    g.fillStyle(0x000000, 0.25); g.fillRect(px + 16, T - 30, 6, 30);
+    g.fillStyle(0x4a3535); g.fillRect(px + 3, T - 34, 22, 6);
+    g.fillStyle(0xb8c1ec, 0.12); g.fillCircle(px + 14, T - 44, 7); g.fillCircle(px + 18, T - 54, 5);
+  } else if (tipo === 3) {
+    g.fillStyle(0xbcc6e6); g.fillRect(px, T - 18, 30, 18);
+    g.fillStyle(0x000000, 0.2); g.fillRect(px, T - 6, 30, 6);
+    g.fillStyle(0x6e7aa3); g.fillCircle(px + 15, T - 10, 6);
+    g.lineStyle(1, 0xbcc6e6); g.strokeCircle(px + 15, T - 10, 3);
+  }
+
+  // Muro completo base + degradado vertical (sin franjas faltantes)
+  g.fillStyle(oscuro); g.fillRect(ox, T, w, h);
+  for (let y = 0; y < h; y += 4) { g.fillStyle(mezcla(claro, oscuro, y / h)); g.fillRect(ox, T + y, w, Math.min(4, h - y)); }
+  // Textura de ladrillo / paneles
+  for (let y = 8, r = 0; y < h; y += 8, r++) {
+    g.fillStyle(0x000000, 0.07); g.fillRect(ox, T + y, w, 1);
+    if (estilo % 2 === 0) { g.fillStyle(0x000000, 0.05); for (let x = (r % 2) * 10; x < w; x += 20) g.fillRect(ox + x, T + y - 8, 1, 8); }
+  }
+  // Luz izquierda y sombra derecha
+  g.fillStyle(0xffffff, 0.12); g.fillRect(ox, T, 2, h);
+  g.fillStyle(0x000000, 0.035); for (let i = 0; i < 14; i++) g.fillRect(ox + w - 14 + i, T, 14 - i, h);
+
+  // Cornisa con dentículos y sombra proyectada
+  g.fillStyle(p.borde); g.fillRect(0, T, w + 4, 6);
+  g.fillStyle(0xffffff, 0.4); g.fillRect(0, T, w + 4, 1);
+  g.fillStyle(p.sombra); for (let x = ox + 2; x < w; x += 8) g.fillRect(x, T + 6, 5, 4);
+  g.fillStyle(0x000000, 0.28); g.fillRect(ox, T + 10, w, 4);
+  g.fillStyle(0x000000, 0.14); g.fillRect(ox, T + 14, w, 6);
+
+  // Ventanas con marco, vidrio degradado, brillo y cortinas (solo si caben completas dentro del muro)
+  for (let x = ox + 12; x + 18 <= ox + w - 10; x += 32) {
+    for (let y = T + 28; y + 22 <= T + h - 14; y += 38) {
+      const on = Math.random() < 0.38;
+      g.fillStyle(p.sombra); g.fillRect(x - 2, y - 2, 18, 22);
+      if (on) {
+        g.fillStyle(p.luz, 0.12); g.fillRect(x - 7, y - 7, 28, 32);
+        for (let k = 0; k < 18; k += 3) { g.fillStyle(mezcla(p.luz, 0xff8c1a, k / 18)); g.fillRect(x, y + k, 14, 3); }
+        if (Math.random() < 0.45) { g.fillStyle(0x000000, 0.3); g.fillRect(x, y, 5, 18); }
+      } else {
+        for (let k = 0; k < 18; k += 3) { g.fillStyle(mezcla(0x161b33, 0x2c3560, k / 18)); g.fillRect(x, y + k, 14, 3); }
+        g.fillStyle(0xffffff, 0.09); g.fillTriangle(x, y, x + 9, y, x, y + 12);
+      }
+      g.fillStyle(p.sombra); g.fillRect(x + 6, y, 2, 18); g.fillRect(x, y + 8, 14, 2);
+      g.fillStyle(p.borde, 0.65); g.fillRect(x - 3, y + 20, 20, 3);
+    }
+  }
+
+  // Cartel de neón vertical (solo si hay altura y ancho suficiente)
+  if (w >= 150 && h >= 130 && Math.random() < 0.5) {
+    const col = [0xff2e93, 0x00e5ff, 0x7cff6b][rnd(0, 2)], sx = ox + w - 36, sy = T + 56;
+    g.fillStyle(col, 0.14); g.fillRect(sx - 6, sy - 6, 26, 66);
+    g.fillStyle(0x10142a); g.fillRect(sx, sy, 14, 54);
+    g.fillStyle(col); for (let k = 0; k < 4; k++) g.fillRect(sx + 3, sy + 4 + k * 13, 8, 7);
+    g.fillStyle(0xffffff, 0.5); for (let k = 0; k < 4; k++) g.fillRect(sx + 4, sy + 5 + k * 13, 6, 2);
+    g.fillStyle(0x6e7aa3); g.fillRect(sx - 4, sy + 24, 4, 2);
+  }
+
+  // Base sólida del edificio hasta el suelo (sin neblina que lo haga parecer flotando)
+  g.fillStyle(p.sombra); g.fillRect(0, T + h - 10, w + 4, 10);
+  g.fillStyle(0x0f1424); g.fillRect(0, T + h - 4, w + 4, 4);
+
+  g.generateTexture(key, w + 4, h + T);
+  g.destroy();
+}
+
+function crearEdificioViejo(scene, key, w, h, estilo) {
+  const p = PALETAS[estilo % PALETAS.length];
+  const g = scene.make.graphics({ x: 0, y: 0, add: false });
+  const T = ROOF; // y del tejado dentro de la textura
+
+  // Objetos del tejado (a los lados, el centro queda libre para el pez)
+  const tipo = Phaser.Math.Between(0, 4);
+  const izq = Phaser.Math.Between(0, 1) === 0;
+  const px = izq ? 10 : Math.max(w - 44, w * 0.65);
+  if (tipo === 0) { // antena
+    g.lineStyle(2, 0x9aa5d1); g.lineBetween(px + 14, T, px + 14, T - 40);
+    g.lineBetween(px + 6, T - 30, px + 22, T - 30); g.lineBetween(px + 9, T - 22, px + 19, T - 22);
+    g.fillStyle(0xe53170); g.fillCircle(px + 14, T - 41, 2.5);
+  } else if (tipo === 1) { // tanque de agua
+    g.fillStyle(0x5c4a3a); g.fillRect(px + 4, T - 10, 3, 10); g.fillRect(px + 24, T - 10, 3, 10);
+    g.fillStyle(0x7a6350); g.fillRect(px, T - 28, 31, 20);
+    g.fillStyle(0x5c4a3a); g.fillTriangle(px - 2, T - 28, px + 33, T - 28, px + 15, T - 38);
+  } else if (tipo === 2) { // chimenea
+    g.fillStyle(0x6b4f4f); g.fillRect(px + 6, T - 30, 16, 30);
+    g.fillStyle(0x4a3535); g.fillRect(px + 3, T - 34, 22, 6);
+  } else if (tipo === 3) { // aire acondicionado
+    g.fillStyle(0xaab4d4); g.fillRect(px, T - 18, 30, 18);
+    g.fillStyle(0x6e7aa3); g.fillCircle(px + 15, T - 9, 6);
+    g.lineStyle(1, 0xaab4d4); g.strokeCircle(px + 15, T - 9, 3);
+  } // tipo 4: tejado limpio
+
+  // Muro con degradado de sombra lateral
+  g.fillStyle(p.muro); g.fillRect(0, T, w, h);
+  g.fillStyle(p.sombra); g.fillRect(w - 10, T, 10, h);
+
+  // Cornisa
+  g.fillStyle(p.borde); g.fillRect(-2, T, w + 4, 6);
+  g.fillStyle(p.sombra); g.fillRect(0, T + 6, w, 4);
+
+  // Líneas de pisos
+  g.fillStyle(p.sombra);
+  for (let y = T + 36; y < T + h; y += 36) g.fillRect(0, y + 28, w, 2);
+
+  // Ventanas (algunas encendidas)
+  for (let x = 14; x < w - 28; x += 32) {
+    for (let y = T + 22; y < T + h - 14; y += 36) {
+      const encendida = Math.random() < 0.35;
+      g.fillStyle(encendida ? p.luz : 0x1b2038); g.fillRect(x, y, 14, 18);
+      g.fillStyle(p.sombra); g.fillRect(x - 2, y + 18, 18, 3); // alféizar
+      if (encendida) { g.fillStyle(0x000000, 0.18); g.fillRect(x + 6, y, 2, 18); }
+    }
+  }
+  g.generateTexture(key, w + 4, h + T);
+  g.destroy();
+}
+
+/* ---------- ESCENA ---------- */
+class Juego extends Phaser.Scene {
+  create() {
+    this.puntos = 0; this.fin = false; this.contador = 0;
+    this.record = this.registry.get('record') || 0;
+    this.crearTexturasBase();
+
+    // Fondo con parallax
+    this.add.rectangle(0, 0, W, H, 0x1a2138).setOrigin(0).setScrollFactor(0);
+    this.estrellas = this.add.tileSprite(0, 0, W, 240, 'estrellas').setOrigin(0).setScrollFactor(0);
+    this.add.image(650, 85, 'luna').setScrollFactor(0);
+    this.lejos = this.add.tileSprite(0, H - 230, W, 230, 'lejos').setOrigin(0).setScrollFactor(0);
+    this.cerca = this.add.tileSprite(0, H - 190, W, 190, 'cerca').setOrigin(0).setScrollFactor(0);
+
+    this.edificios = [];
+    this.colisiones = this.physics.add.staticGroup();
+    this.peces = this.physics.add.group({ allowGravity: false });
+
+    // Mundo inicial (igual que el original)
+    [[40,340,280],[380,310,170],[610,270,150],[830,320,210],[1100,280,140]].forEach(([x,y,w], i) => this.nuevoEdificio(x, y, w, i > 0));
+    const u = this.edificios[this.edificios.length - 1];
+    this.siguienteX = u.x + u.w; this.ultimaY = u.y;
+
+    // Gato
+    this.gato = this.physics.add.sprite(100, 220, 'gato').setDepth(5);
+    this.gato.body.setSize(28, 30).setOffset(8, 4);
+    this.physics.add.collider(this.gato, this.colisiones);
+    this.physics.add.overlap(this.gato, this.peces, (g, pez) => this.recoger(pez));
+
+    this.cameras.main.startFollow(this.gato, false, 0.12, 0, -180, 0);
+    this.cameras.main.setBounds(0, 0, 1e7, H);
+
+    this.events.once('shutdown', () => {
+      this.edificios.forEach((e) => {
+        if (this.textures.exists(e.key)) this.textures.remove(e.key);
+      });
+    });
+
+    this.cur = this.input.keyboard.createCursorKeys();
+    this.teclas = this.input.keyboard.addKeys('W,A,D,R,SHIFT,SPACE');
+
+    const est = { fontFamily: 'system-ui', fontSize: '16px', color: '#eebbc3', fontStyle: 'bold' };
+    this.hud = this.add.text(14, 10, '', est).setScrollFactor(0).setDepth(10);
+    this.actualizarHud();
+    this.msg = this.add.text(W / 2, H / 2, '', { fontFamily: 'system-ui', fontSize: '28px', color: '#fffffe', align: 'center', fontStyle: 'bold' })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(20);
+  }
+
+  crearTexturasBase() {
+    if (this.textures.exists('gato')) return;
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+
+    // Píxel para colisionadores
+    g.fillStyle(0xffffff).fillRect(0, 0, 1, 1); g.generateTexture('px', 1, 1); g.clear();
+
+    // Gato (mira a la derecha)
+    g.lineStyle(4, 0xff8906); g.beginPath(); g.moveTo(10, 24); g.lineTo(2, 12); g.lineTo(5, 4); g.strokePath();
+    g.fillStyle(0xe07a00); g.fillRect(12, 26, 5, 7); g.fillRect(29, 26, 5, 7);
+    g.fillStyle(0xff8906);
+    g.fillRoundedRect(8, 14, 30, 15, 7);
+    g.fillCircle(34, 11, 10);
+    g.fillTriangle(27, 5, 29, -4, 34, 3); g.fillTriangle(35, 3, 40, -4, 42, 6);
+    g.fillStyle(0xfffffe).fillCircle(38, 10, 2.5);
+    g.fillStyle(0x121629).fillCircle(39, 10, 1.2);
+    g.fillStyle(0xeebbc3).fillCircle(43, 12, 1.6);
+    g.generateTexture('gato', 48, 36); g.clear();
+
+    // Pez
+    g.fillStyle(0xffbe0b);
+    g.fillEllipse(11, 7, 22, 12);
+    g.fillTriangle(18, 7, 26, 1, 26, 13);
+    g.fillStyle(0x121629).fillCircle(6, 5.5, 1.5);
+    g.generateTexture('pez', 28, 14); g.clear();
+
+    // Estrellas
+    g.fillStyle(0xffffff, 0.3);
+    for (let i = 0; i < 35; i++) g.fillCircle((i * 197) % W, (i * 89) % 240, (i % 2) + 1);
+    g.generateTexture('estrellas', W, 240); g.clear();
+
+    // Siluetas de ciudad lejana
+    const sil = (clave, color, altMin, altMax, ancho, hTot) => {
+      g.fillStyle(color); let x = 0;
+      while (x < W) { const a = Phaser.Math.Between(altMin, altMax), b = Phaser.Math.Between(ancho, ancho + 40); g.fillRect(x, hTot - a, b, a); x += b - 2; }
+      g.generateTexture(clave, W, hTot); g.clear();
+    };
+    sil('lejos', 0x1d2442, 60, 170, 40, 230);
+    sil('cerca', 0x262e52, 40, 120, 50, 190);
+
+    // Luna con halo
+    g.fillStyle(0xfff4d6, 0.05); g.fillCircle(65, 65, 64);
+    g.fillStyle(0xfff4d6, 0.07); g.fillCircle(65, 65, 52);
+    g.fillStyle(0xfff4d6, 0.1); g.fillCircle(65, 65, 40);
+    g.fillStyle(0xfff4d6); g.fillCircle(65, 65, 26);
+    g.fillStyle(0xe3d6b0, 0.7); g.fillCircle(58, 58, 5); g.fillCircle(72, 71, 4); g.fillCircle(67, 52, 3);
+    g.generateTexture('luna', 130, 130); g.clear();
+    g.destroy();
+  }
+
+  nuevoEdificio(x, y, w, conPez = true) {
+    const key = 'edif_' + (this.contador++);
+    const h = H - y;
+    crearEdificio(this, key, w, h, Phaser.Math.Between(0, PALETAS.length - 1));
+    const img = this.add.image(x - 2, y - ROOF, key).setOrigin(0).setDepth(1);
+
+    // Colisionador sólido completo: no se pueden atravesar los edificios por ningún lado
+    const col = this.colisiones.create(x, y, 'px').setOrigin(0).setVisible(false).setDisplaySize(w, h).refreshBody();
+
+    let pez = null;
+    if (conPez) {
+      pez = this.peces.create(x + w / 2, y - 26, 'pez').setDepth(3);
+      this.tweens.add({ targets: pez, y: pez.y - 6, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    this.edificios.push({ x, y, w, key, img, col, pez });
+  }
+
+  // 0 hasta los 20 peces; luego sube gradualmente hasta 1 (a los ~80 peces)
+  dificultad() {
+    if (this.puntos < 20) return 0;
+    return Phaser.Math.Clamp((this.puntos - 19) / 60, 0, 1);
+  }
+
+  nivel() { return this.puntos < 20 ? 1 : 2 + Math.floor((this.puntos - 20) / 10); }
+
+  recoger(pez) {
+    pez.destroy();
+    const nivelAntes = this.nivel();
+    this.puntos++;
+    if (this.puntos > this.record) { this.record = this.puntos; this.registry.set('record', this.record); }
+    this.actualizarHud();
+    if (this.nivel() > nivelAntes) this.avisoNivel(this.puntos === 20 ? '¡La dificultad empieza a subir!' : `Nivel ${this.nivel()}`);
+  }
+
+  avisoNivel(texto) {
+    const t = this.add.text(W / 2, 70, texto, { fontFamily: 'system-ui', fontSize: '24px', color: '#ffd166', fontStyle: 'bold', stroke: '#121629', strokeThickness: 5 })
+      .setOrigin(0.5).setScrollFactor(0).setDepth(20);
+    this.tweens.add({ targets: t, y: 50, alpha: 0, delay: 900, duration: 700, onComplete: () => t.destroy() });
+  }
+
+  actualizarHud() { this.hud.setText(`Peces: ${this.puntos}    Nivel: ${this.nivel()}    Récord: ${this.record}`); }
+
+  update() {
+    const cam = this.cameras.main;
+    // Parallax
+    this.estrellas.tilePositionX = cam.scrollX * 0.15;
+    this.lejos.tilePositionX = cam.scrollX * 0.3;
+    this.cerca.tilePositionX = cam.scrollX * 0.55;
+
+    // Generación infinita de edificios
+    while (this.siguienteX < cam.scrollX + W + 300) {
+      // La dificultad (0 a 1) sube poco a poco a partir del pez nº 20
+      const d = this.dificultad();
+      const gap = Phaser.Math.Between(Math.round(75 + 40 * d), Math.round(170 + 40 * d));   // huecos más anchos
+      const delgado = Math.random() < 0.25;                                                   // 1 de cada 4 es una torre delgada
+      const w = delgado ? Phaser.Math.Between(48, 70)
+                        : Phaser.Math.Between(Math.round(110 - 40 * d), Math.round(250 - 100 * d)); // edificios más estrechos con la dificultad
+      const salto = Math.round(55 + 30 * d);                                                  // más desnivel entre tejados
+      const y = Phaser.Math.Clamp(this.ultimaY + Phaser.Math.Between(-salto, salto), 210, 365);
+      this.nuevoEdificio(this.siguienteX + gap, y, w);
+      this.siguienteX += gap + w; this.ultimaY = y;
+    }
+    // Limpieza de edificios que quedaron atrás
+    while (this.edificios.length && this.edificios[0].x + this.edificios[0].w < cam.scrollX - 120) {
+      const e = this.edificios.shift();
+      e.img.destroy(); e.col.destroy(); if (e.pez && e.pez.active) e.pez.destroy();
+      this.textures.remove(e.key);
+    }
+
+    if (this.fin) {
+      if (Phaser.Input.Keyboard.JustDown(this.teclas.R)) this.scene.restart();
+      return;
+    }
+
+    // Movimiento
+    const t = this.teclas, c = this.cur, g = this.gato;
+    const vel = t.SHIFT.isDown ? 410 : 255;
+    if (t.A.isDown || c.left.isDown) { g.setVelocityX(-vel); g.setFlipX(true); }
+    else if (t.D.isDown || c.right.isDown) { g.setVelocityX(vel); g.setFlipX(false); }
+    else g.setVelocityX(g.body.velocity.x * 0.78);
+
+    const suelo = g.body.blocked.down || g.body.touching.down;
+    if ((t.SPACE.isDown || t.W.isDown || c.up.isDown) && suelo) g.setVelocityY(-620);
+    g.angle = suelo && Math.abs(g.body.velocity.x) > 30 ? Math.sin(this.time.now * 0.03) * 4 : 0;
+
+    // No retroceder fuera de cámara
+    if (g.x < cam.scrollX + 24) { g.x = cam.scrollX + 24; g.setVelocityX(0); }
+
+    // Caída al vacío
+    if (g.y > H + 40) {
+      this.fin = true;
+      this.physics.pause();
+      this.add.rectangle(0, 0, W, H, 0x121629, 0.78).setOrigin(0).setScrollFactor(0).setDepth(15);
+      this.msg.setText(`¡El gato perdió el equilibrio!\nPeces recogidos: ${this.puntos}\nPulsa R para reintentar`);
+    }
+  }
+}
+
+new Phaser.Game({
+  type: Phaser.AUTO, width: W, height: H, parent: 'game', backgroundColor: '#1a2138',
+  physics: { default: 'arcade', arcade: { gravity: { y: 1500 } } },
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_HORIZONTALLY },
+  scene: Juego
+});
+</script>
+</body>
+</html>

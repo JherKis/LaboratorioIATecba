@@ -1,0 +1,3 @@
+lovos 
+esqueletos 
+monstruos

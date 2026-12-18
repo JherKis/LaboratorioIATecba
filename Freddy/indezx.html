@@ -1,0 +1,2977 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pennywise: 7 días de terror — Phaser 3</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050507;
+      color: #e5e5e5;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    #overlay-prompt {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 8, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      text-align: center;
+      padding: 24px;
+      gap: 16px;
+    }
+    #overlay-prompt h1 {
+      font-size: clamp(2rem, 5vw, 3.6rem);
+      letter-spacing: 3px;
+      color: #ff2a2a;
+      text-shadow: 0 0 24px rgba(255, 25, 25, 0.65);
+      text-transform: uppercase;
+    }
+    #overlay-prompt p {
+      max-width: 680px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      font-size: 0.98rem;
+    }
+    .btn-start {
+      margin-top: 8px;
+      padding: 14px 34px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #fff;
+      background: linear-gradient(135deg, #991b1b, #dc2626);
+      border: 1px solid #f87171;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 0 25px rgba(220, 38, 38, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+    .btn-start:hover { transform: scale(1.03); filter: brightness(1.12); }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px 18px;
+      max-width: 680px;
+      width: 100%;
+      background: rgba(18, 18, 26, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 14px 18px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+    .controls-grid span strong { color: #fca5a5; }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="overlay-prompt">
+    <h1>Pennywise: 7 días de terror</h1>
+    <p>
+      Eres <strong>Pennywase</strong>. Sobrevive <strong>7 días</strong> (10 minutos reales por día) en una ciudad abandonada
+      con casas, un hospital destruido, tiendas vacías, alcantarillas y edificios que pueden derrumbarse.
+      A las <strong>2:00 AM</strong> emerge <strong>Pennywise</strong> desde las alcantarillas con su globo rojo.
+    </p>
+    <div class="controls-grid">
+      <span><strong>Flechas / WASD:</strong> Moverse</span>
+      <span><strong>Ratón:</strong> Mirar / Cámara</span>
+      <span><strong>SHIFT:</strong> Correr (estamina)</span>
+      <span><strong>E:</strong> Recoger / Puerta / Vendaje</span>
+      <span><strong>Clic Izq.:</strong> Atacar con cuchilla</span>
+      <span><strong>ESC:</strong> Pausar juego</span>
+    </div>
+    <button class="btn-start" id="btn-play">Entrar a la ciudad</button>
+  </div>
+
+  <script>
+  (() => {
+    const VIEW_W = 1280;
+    const VIEW_H = 720;
+    const RAY_W = 640;
+    const RAY_H = 360;
+    const MAP_SIZE = 32;
+
+    // 10 minutos por día = 600 segundos reales por día
+    const DAY_DURATION_SEC = 600;
+    const TOTAL_DAYS = 7;
+
+    function createCityMap() {
+      const m = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(0));
+
+      for (let i = 0; i < MAP_SIZE; i++) {
+        m[0][i] = 2;
+        m[MAP_SIZE - 1][i] = 2;
+        m[i][0] = 2;
+        m[i][MAP_SIZE - 1] = 2;
+      }
+
+      const stampRect = (x0, y0, w, h, wallType) => {
+        for (let y = y0; y < y0 + h; y++) {
+          for (let x = x0; x < x0 + w; x++) {
+            if (y > 0 && y < MAP_SIZE - 1 && x > 0 && x < MAP_SIZE - 1) {
+              m[y][x] = wallType;
+            }
+          }
+        }
+      };
+
+      const carveRoom = (x0, y0, w, h, wallType, doorX, doorY) => {
+        stampRect(x0, y0, w, h, wallType);
+        for (let y = y0 + 1; y < y0 + h - 1; y++) {
+          for (let x = x0 + 1; x < x0 + w - 1; x++) {
+            m[y][x] = 0;
+          }
+        }
+        if (doorX !== undefined && doorY !== undefined) {
+          m[doorY][doorX] = 6;
+        }
+      };
+
+      // Casas abandonadas con habitaciones
+      carveRoom(2, 2, 6, 5, 1, 5, 6);
+      stampRect(4, 2, 1, 3, 1);
+      m[4][4] = 0;
+
+      carveRoom(10, 2, 6, 5, 1, 13, 6);
+
+      // Hospital destruido
+      carveRoom(18, 2, 11, 6, 2, 22, 7);
+      stampRect(22, 2, 1, 4, 2);
+      m[3][22] = 6;
+
+      // Tiendas vacías
+      carveRoom(2, 10, 6, 6, 3, 7, 13);
+
+      // Edificios derrumbables
+      carveRoom(11, 10, 6, 6, 4, 14, 15);
+      m[12][13] = 4;
+      m[13][13] = 4;
+
+      // Casa abandonada derecha
+      carveRoom(25, 10, 5, 6, 1, 25, 13);
+
+      // Tienda vacía inferior izquierda
+      carveRoom(2, 25, 7, 5, 3, 6, 25);
+
+      // Edificio derrumbable inferior central
+      carveRoom(12, 25, 7, 5, 4, 15, 25);
+
+      // Ala clínica inferior derecha
+      carveRoom(22, 25, 7, 5, 2, 25, 25);
+
+      // Vehículos destruidos en calles
+      const wrecks = [
+        [9, 8], [17, 7], [15, 19], [20, 22], [6, 18], [27, 19]
+      ];
+      for (const [wx, wy] of wrecks) {
+        if (m[wy][wx] === 0) m[wy][wx] = 5;
+      }
+
+      // Entradas de alcantarillas
+      const sewers = [
+        [9, 13], [19, 14], [10, 21], [24, 18], [15, 8]
+      ];
+      const sewerPositions = [];
+      for (const [sx, sy] of sewers) {
+        if (m[sy][sx] === 0) {
+          m[sy][sx] = 7;
+          sewerPositions.push({ x: sx + 0.5, y: sy + 0.5 });
+        }
+      }
+
+      const collapsibleBuildings = [
+        { id: 'bldg_center', x0: 11, y0: 10, w: 6, h: 6, triggerX: 14.5, triggerY: 16.2, collapsed: false },
+        { id: 'bldg_south', x0: 12, y0: 25, w: 7, h: 5, triggerX: 15.5, triggerY: 24.2, collapsed: false }
+      ];
+
+      const pickups = [
+        { id: 1, type: 'bandage', x: 11.5, y: 18.2, collected: false },
+        { id: 2, type: 'bandage', x: 6.2, y: 3.5, collected: false },
+        { id: 3, type: 'bandage', x: 12.5, y: 4.0, collected: false },
+        { id: 4, type: 'bandage', x: 20.0, y: 4.2, collected: false },
+        { id: 5, type: 'bandage', x: 26.0, y: 4.5, collected: false },
+        { id: 6, type: 'bandage', x: 4.0, y: 12.5, collected: false },
+        { id: 7, type: 'bandage', x: 27.2, y: 12.5, collected: false },
+        { id: 8, type: 'bandage', x: 4.5, y: 27.5, collected: false },
+        { id: 9, type: 'bandage', x: 24.5, y: 27.5, collected: false }
+      ];
+
+      return { map: m, sewerPositions, collapsibleBuildings, pickups };
+    }
+
+    class HorrorAudio {
+      constructor() {
+        this.ctx = null;
+        this.droneGain = null;
+      }
+      init() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        this.droneGain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc1.frequency.value = 42;
+        osc2.type = 'triangle';
+        osc2.frequency.value = 63.5;
+
+        filter.type = 'lowpass';
+        filter.frequency.value = 150;
+
+        this.droneGain.gain.value = 0.04;
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(this.droneGain);
+        this.droneGain.connect(this.ctx.destination);
+
+        osc1.start();
+        osc2.start();
+      }
+      setAtmosphereIntensity(dangerLevel) {
+        if (!this.ctx || !this.droneGain) return;
+        this.droneGain.gain.setTargetAtTime(0.04 + dangerLevel * 0.11, this.ctx.currentTime, 0.15);
+      }
+      playStep(isRunning) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isRunning ? 105 : 78, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + 0.08);
+        gain.gain.setValueAtTime(isRunning ? 0.08 : 0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.095);
+      }
+      playSlash() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.14);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+      playDoor() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.linearRampToValueAtTime(95, now + 0.16);
+        gain.gain.setValueAtTime(0.06, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+      playPickup() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(660, now + 0.07);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      }
+      playHurt() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(210, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.28);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      }
+      playCollapse() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const dur = 0.85;
+        const bufferSize = Math.floor(this.ctx.sampleRate * dur);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(320, now);
+        filter.frequency.exponentialRampToValueAtTime(65, now + dur);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+      playPennywiseSpawn() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.65);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.72);
+      }
+    }
+
+    class HorrorGameScene extends Phaser.Scene {
+      constructor() {
+        super('HorrorGameScene');
+        this.audio = new HorrorAudio();
+      }
+
+      init() {
+        const levelData = createCityMap();
+        this.map = levelData.map;
+        this.sewerPositions = levelData.sewerPositions;
+        this.collapsibleBuildings = levelData.collapsibleBuildings;
+        this.pickups = levelData.pickups;
+
+        this.player = {
+          x: 9.5,
+          y: 18.5,
+          angle: -Math.PI / 2,
+          hp: 100,
+          maxHp: 100,
+          stamina: 100,
+          maxStamina: 100,
+          staminaExhausted: false,
+          bandages: 2,
+          walkSpeed: 2.8,
+          runSpeed: 5.2,
+          stepTimer: 0,
+          slashTimer: 0,
+          slashCooldown: 0,
+          hurtFlash: 0,
+          bobPhase: 0
+        };
+
+        this.day = 1;
+        const secPerHour = DAY_DURATION_SEC / 24;
+        this.dayElapsedSec = 1.92 * secPerHour;
+        this.isPaused = false;
+        this.gameOver = false;
+        this.victory = false;
+
+        this.pennywise = {
+          active: true,
+          hostileNight: false,
+          x: 9.5,
+          y: 13.5,
+          hp: 120,
+          state: 'stalk',
+          animTime: 0,
+          attackCooldown: 0,
+          balloonBob: 0,
+          spawnedTonight: false
+        };
+
+        this.statusMessage = 'Ciudad abandonada: explora, busca vendajes y prepárate para las 02:00 AM.';
+        this.statusTimer = 5.0;
+        this.screenShake = 0;
+        this.zBuffer = new Float32Array(RAY_W);
+      }
+
+      create() {
+        this.rayCanvas = document.createElement('canvas');
+        this.rayCanvas.width = RAY_W;
+        this.rayCanvas.height = RAY_H;
+        this.rayCtx = this.rayCanvas.getContext('2d');
+        this.rayImage = this.rayCtx.createImageData(RAY_W, RAY_H);
+
+        // Crear viewSprite ANTES de llamar a renderRaycaster
+        if (this.textures.exists('rayView')) {
+          this.textures.remove('rayView');
+        }
+        this.textures.addCanvas('rayView', this.rayCanvas);
+        this.viewSprite = this.add.image(VIEW_W / 2, VIEW_H / 2, 'rayView')
+          .setDisplaySize(VIEW_W, VIEW_H)
+          .setDepth(1);
+
+        this.renderRaycaster(0);
+
+        this.hudGraphics = this.add.graphics().setDepth(5);
+
+        this.hudDayText = this.add.text(24, 18, '', {
+          fontSize: '20px', fontStyle: 'bold', fill: '#f8fafc',
+          stroke: '#000000', strokeThickness: 4
+        }).setDepth(10);
+
+        this.hudClockText = this.add.text(24, 44, '', {
+          fontSize: '17px', fill: '#fca5a5',
+          stroke: '#000000', strokeThickness: 3
+        }).setDepth(10);
+
+        this.hudPromptText = this.add.text(VIEW_W / 2, VIEW_H - 110, '', {
+          fontSize: '18px', fontStyle: 'bold', fill: '#fef08a',
+          stroke: '#000000', strokeThickness: 4, align: 'center'
+        }).setOrigin(0.5).setDepth(10);
+
+        this.hudBannerText = this.add.text(VIEW_W / 2, 92, '', {
+          fontSize: '18px', fontStyle: 'bold', fill: '#f87171',
+          stroke: '#000000', strokeThickness: 4, align: 'center'
+        }).setOrigin(0.5).setDepth(10);
+
+        this.hpLabel = this.add.text(276, VIEW_H - 74, '', {
+          fontSize: '15px', fontStyle: 'bold', fill: '#fca5a5', stroke: '#000', strokeThickness: 3
+        }).setDepth(10);
+
+        this.stamLabel = this.add.text(276, VIEW_H - 44, '', {
+          fontSize: '15px', fontStyle: 'bold', fill: '#bae6fd', stroke: '#000', strokeThickness: 3
+        }).setDepth(10);
+
+        this.bandageLabel = this.add.text(VIEW_W - 260, VIEW_H - 58, '', {
+          fontSize: '17px', fontStyle: 'bold', fill: '#fef08a', stroke: '#000', strokeThickness: 3
+        }).setDepth(10);
+
+        this.pauseContainer = this.add.container(VIEW_W / 2, VIEW_H / 2).setDepth(15).setVisible(false);
+        const pauseBg = this.add.rectangle(0, 0, 540, 270, 0x09090f, 0.94).setStrokeStyle(2, 0xdc2626);
+        const pauseTitle = this.add.text(0, -68, 'JUEGO EN PAUSA', {
+          fontSize: '30px', fontStyle: 'bold', fill: '#ff4d4d'
+        }).setOrigin(0.5);
+        const pauseInfo = this.add.text(0, 8, 'Presiona ESC para continuar\n[T] Adelantar 1 hora   |   [R] Reiniciar partida', {
+          fontSize: '17px', fill: '#e2e8f0', align: 'center', lineSpacing: 8
+        }).setOrigin(0.5);
+        this.pauseContainer.add([pauseBg, pauseTitle, pauseInfo]);
+
+        this.endContainer = this.add.container(VIEW_W / 2, VIEW_H / 2).setDepth(15).setVisible(false);
+
+        this.cursors = this.input.keyboard.createCursorKeys();
+        this.keys = this.input.keyboard.addKeys({
+          W: Phaser.Input.Keyboard.KeyCodes.W,
+          A: Phaser.Input.Keyboard.KeyCodes.A,
+          S: Phaser.Input.Keyboard.KeyCodes.S,
+          D: Phaser.Input.Keyboard.KeyCodes.D,
+          SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+          E: Phaser.Input.Keyboard.KeyCodes.E,
+          ESC: Phaser.Input.Keyboard.KeyCodes.ESC,
+          T: Phaser.Input.Keyboard.KeyCodes.T,
+          R: Phaser.Input.Keyboard.KeyCodes.R,
+          LEFT: Phaser.Input.Keyboard.KeyCodes.LEFT,
+          RIGHT: Phaser.Input.Keyboard.KeyCodes.RIGHT
+        });
+
+        this.input.on('pointerdown', (pointer) => {
+          this.audio.init();
+          if (this.gameOver || this.victory || this.isPaused) return;
+          if (!this.input.mouse.locked && this.input.mouse.requestPointerLock) {
+            this.input.mouse.requestPointerLock();
+          }
+          if (pointer.leftButtonDown()) {
+            this.attackWithKnife();
+          }
+        });
+
+        this.input.on('pointermove', (pointer) => {
+          if (this.gameOver || this.victory || this.isPaused) return;
+          if (this.input.mouse.locked) {
+            this.player.angle += pointer.movementX * 0.0024;
+          } else if (pointer.isDown) {
+            this.player.angle += pointer.movementX * 0.0032;
+          }
+        });
+
+        this.input.keyboard.on('keydown-ESC', () => {
+          if (this.gameOver || this.victory) return;
+          this.togglePause();
+        });
+
+        this.input.keyboard.on('keydown-E', () => {
+          this.audio.init();
+          if (this.gameOver || this.victory || this.isPaused) return;
+          this.handleInteractOrBandage();
+        });
+
+        this.input.keyboard.on('keydown-T', () => {
+          this.audio.init();
+          if (this.gameOver || this.victory) return;
+          this.dayElapsedSec += DAY_DURATION_SEC / 24;
+          this.showBanner('Tiempo adelantado +1 hora');
+        });
+
+        this.input.keyboard.on('keydown-R', () => {
+          if (this.isPaused || this.gameOver || this.victory) {
+            this.restartGame();
+          }
+        });
+      }
+
+      togglePause() {
+        this.isPaused = !this.isPaused;
+        this.pauseContainer.setVisible(this.isPaused);
+        if (this.isPaused && document.pointerLockElement) {
+          document.exitPointerLock();
+        }
+      }
+
+      restartGame() {
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.scene.restart();
+      }
+
+      showBanner(msg, duration = 3.2) {
+        this.statusMessage = msg;
+        this.statusTimer = duration;
+      }
+
+      getGameHour() {
+        const frac = (this.dayElapsedSec % DAY_DURATION_SEC) / DAY_DURATION_SEC;
+        return frac * 24;
+      }
+
+      formatClock() {
+        const hourFloat = this.getGameHour();
+        const hh = Math.floor(hourFloat) % 24;
+        const mm = Math.floor((hourFloat - Math.floor(hourFloat)) * 60);
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      }
+
+      getLightingState() {
+        const h = this.getGameHour();
+        if (h < 5.5) {
+          return { ambient: 0.34, fog: 0.58, tintR: 48, tintG: 56, tintB: 96, isNight: true };
+        }
+        if (h < 8.0) {
+          const t = (h - 5.5) / 2.5;
+          return {
+            ambient: 0.34 + t * 0.44,
+            fog: 0.58 - t * 0.25,
+            tintR: Math.floor(48 + t * 165),
+            tintG: Math.floor(56 + t * 125),
+            tintB: Math.floor(96 + t * 105),
+            isNight: false
+          };
+        }
+        if (h < 17.5) {
+          return { ambient: 0.82, fog: 0.28, tintR: 205, tintG: 212, tintB: 220, isNight: false };
+        }
+        if (h < 20.0) {
+          const t = (h - 17.5) / 2.5;
+          return {
+            ambient: 0.82 - t * 0.42,
+            fog: 0.28 + t * 0.22,
+            tintR: Math.floor(205 - t * 75),
+            tintG: Math.floor(212 - t * 130),
+            tintB: Math.floor(220 - t * 130),
+            isNight: true
+          };
+        }
+        return { ambient: 0.40, fog: 0.52, tintR: 58, tintG: 64, tintB: 105, isNight: true };
+      }
+
+      isSolidTile(tx, ty) {
+        if (tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE) return true;
+        const v = this.map[ty][tx];
+        return v !== 0 && v !== 7;
+      }
+
+      canMoveTo(x, y, radius = 0.24) {
+        const offsets = [
+          [-radius, -radius], [radius, -radius],
+          [-radius, radius], [radius, radius]
+        ];
+        for (const [ox, oy] of offsets) {
+          if (this.isSolidTile(Math.floor(x + ox), Math.floor(y + oy))) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      update(time, delta) {
+        const dt = Math.min(delta / 1000, 0.05);
+
+        if (this.isPaused || this.gameOver || this.victory) {
+          this.renderHud();
+          return;
+        }
+
+        this.dayElapsedSec += dt;
+        if (this.dayElapsedSec >= DAY_DURATION_SEC) {
+          this.dayElapsedSec -= DAY_DURATION_SEC;
+          this.pennywise.hostileNight = false;
+          this.pennywise.spawnedTonight = false;
+          if (this.day >= TOTAL_DAYS) {
+            this.triggerVictory();
+            return;
+          } else {
+            this.day += 1;
+            this.showBanner(`¡Has sobrevivido al Día ${this.day - 1}! Comienza el Día ${this.day}.`, 4.5);
+          }
+        }
+
+        const hour = this.getGameHour();
+        if (hour >= 2.0 && hour < 5.5) {
+          if (!this.pennywise.spawnedTonight) {
+            this.spawnPennywiseFromSewer();
+          }
+          this.pennywise.hostileNight = true;
+          this.pennywise.active = true;
+        } else {
+          this.pennywise.hostileNight = false;
+          this.pennywise.active = true;
+        }
+
+        this.updateCollapsibleBuildings();
+        this.updatePlayer(dt);
+
+        if (this.pennywise.active) {
+          this.updatePennywise(dt);
+        }
+
+        if (this.statusTimer > 0) {
+          this.statusTimer -= dt;
+          if (this.statusTimer <= 0) this.statusMessage = '';
+        }
+        if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 2.5);
+        if (this.player.hurtFlash > 0) this.player.hurtFlash = Math.max(0, this.player.hurtFlash - dt * 2.2);
+
+        this.renderRaycaster(time);
+        this.renderHud();
+      }
+
+      updateCollapsibleBuildings() {
+        for (const b of this.collapsibleBuildings) {
+          if (b.collapsed) continue;
+          const dist = Math.hypot(this.player.x - b.triggerX, this.player.y - b.triggerY);
+          if (dist < 2.4) {
+            b.collapsed = true;
+            this.screenShake = 0.85;
+            this.audio.playCollapse();
+            this.showBanner('¡Un edificio deteriorado se ha derrumbado cerca de ti!', 4.0);
+
+            for (let y = b.y0; y < b.y0 + b.h; y++) {
+              for (let x = b.x0; x < b.x0 + b.w; x++) {
+                if (this.map[y][x] === 4 || this.map[y][x] === 6) {
+                  this.map[y][x] = ((x + y) % 2 === 0) ? 8 : 0;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      updatePlayer(dt) {
+        if (this.keys.LEFT.isDown) this.player.angle -= 2.1 * dt;
+        if (this.keys.RIGHT.isDown) this.player.angle += 2.1 * dt;
+
+        let moveForward = 0;
+        let moveStrafe = 0;
+        if (this.cursors.up.isDown || this.keys.W.isDown) moveForward += 1;
+        if (this.cursors.down.isDown || this.keys.S.isDown) moveForward -= 1;
+        if (this.keys.A.isDown) moveStrafe -= 1;
+        if (this.keys.D.isDown) moveStrafe += 1;
+
+        const moving = (moveForward !== 0 || moveStrafe !== 0);
+        const wantsRun = this.keys.SHIFT.isDown && moving && !this.player.staminaExhausted;
+
+        if (wantsRun) {
+          this.player.stamina = Math.max(0, this.player.stamina - 24 * dt);
+          if (this.player.stamina <= 0.1) {
+            this.player.stamina = 0;
+            this.player.staminaExhausted = true;
+            this.showBanner('¡Sin estamina! Recupera aliento antes de volver a correr.', 2.2);
+          }
+        } else {
+          const regenRate = moving ? 10 : 18;
+          this.player.stamina = Math.min(this.player.maxStamina, this.player.stamina + regenRate * dt);
+          if (this.player.staminaExhausted && this.player.stamina >= 28) {
+            this.player.staminaExhausted = false;
+          }
+        }
+
+        const speed = wantsRun ? this.player.runSpeed : this.player.walkSpeed;
+        if (moving) {
+          const cos = Math.cos(this.player.angle);
+          const sin = Math.sin(this.player.angle);
+          const rightX = -sin;
+          const rightY = cos;
+
+          let vx = cos * moveForward + rightX * moveStrafe;
+          let vy = sin * moveForward + rightY * moveStrafe;
+          const len = Math.hypot(vx, vy) || 1;
+          vx = (vx / len) * speed * dt;
+          vy = (vy / len) * speed * dt;
+
+          if (this.canMoveTo(this.player.x + vx, this.player.y)) {
+            this.player.x += vx;
+          }
+          if (this.canMoveTo(this.player.x, this.player.y + vy)) {
+            this.player.y += vy;
+          }
+
+          this.player.bobPhase += dt * (wantsRun ? 14 : 8.5);
+          this.player.stepTimer -= dt;
+          if (this.player.stepTimer <= 0) {
+            this.audio.playStep(wantsRun);
+            this.player.stepTimer = wantsRun ? 0.28 : 0.46;
+          }
+        } else {
+          this.player.bobPhase = 0;
+        }
+
+        if (this.player.slashTimer > 0) this.player.slashTimer = Math.max(0, this.player.slashTimer - dt);
+        if (this.player.slashCooldown > 0) this.player.slashCooldown = Math.max(0, this.player.slashCooldown - dt);
+      }
+
+      getLookTarget() {
+        const reach = 1.75;
+        const tx = this.player.x + Math.cos(this.player.angle) * reach;
+        const ty = this.player.y + Math.sin(this.player.angle) * reach;
+        const gx = Math.floor(tx);
+        const gy = Math.floor(ty);
+
+        for (const p of this.pickups) {
+          if (!p.collected && Math.hypot(p.x - tx, p.y - ty) < 0.85) {
+            return { kind: 'pickup', item: p };
+          }
+        }
+
+        if (gx >= 0 && gy >= 0 && gx < MAP_SIZE && gy < MAP_SIZE && this.map[gy][gx] === 6) {
+          return { kind: 'door', gx, gy };
+        }
+
+        return null;
+      }
+
+      handleInteractOrBandage() {
+        const target = this.getLookTarget();
+        if (target && target.kind === 'pickup') {
+          target.item.collected = true;
+          this.player.bandages += 1;
+          this.audio.playPickup();
+          this.showBanner(`Recogiste un vendaje (Total: ${this.player.bandages}). Presiona E para usarlo.`, 2.6);
+          return;
+        }
+
+        if (target && target.kind === 'door') {
+          this.map[target.gy][target.gx] = 0;
+          this.audio.playDoor();
+          this.showBanner('Puerta abierta.', 1.6);
+          return;
+        }
+
+        if (this.player.bandages > 0 && this.player.hp < this.player.maxHp) {
+          this.player.bandages -= 1;
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 35);
+          this.audio.playPickup();
+          this.showBanner(`Vendaje aplicado (+35% vida). Vendajes restantes: ${this.player.bandages}`, 2.6);
+        } else if (this.player.bandages <= 0) {
+          this.showBanner('No tienes vendajes. Busca dentro de las casas y edificios.', 2.2);
+        } else {
+          this.showBanner('Tu vida ya está al 100%.', 1.8);
+        }
+      }
+
+      attackWithKnife() {
+        if (this.player.slashCooldown > 0) return;
+        this.player.slashTimer = 0.22;
+        this.player.slashCooldown = 0.45;
+        this.audio.playSlash();
+
+        if (!this.pennywise.active) return;
+
+        const dx = this.pennywise.x - this.player.x;
+        const dy = this.pennywise.y - this.player.y;
+        const dist = Math.hypot(dx, dy);
+
+        const angleToEnemy = Math.atan2(dy, dx);
+        let diff = angleToEnemy - this.player.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        if (dist < 2.1 && Math.abs(diff) < 0.75) {
+          this.pennywise.hp -= 35;
+          this.screenShake = 0.25;
+          this.showBanner('¡Cortaste a Pennywise con la cuchilla!', 1.8);
+
+          const pushX = (dx / (dist || 1)) * 0.7;
+          const pushY = (dy / (dist || 1)) * 0.7;
+          if (this.canMoveTo(this.pennywise.x + pushX, this.pennywise.y)) {
+            this.pennywise.x += pushX;
+          }
+          if (this.canMoveTo(this.pennywise.x, this.pennywise.y + pushY)) {
+            this.pennywise.y += pushY;
+          }
+
+          if (this.pennywise.hp <= 0) {
+            this.pennywise.hp = 120;
+            const sewer = this.sewerPositions[Math.floor(Math.random() * this.sewerPositions.length)] || { x: 9.5, y: 13.5 };
+            this.pennywise.x = sewer.x;
+            this.pennywise.y = sewer.y;
+            this.showBanner('Pennywise retrocedió hacia las alcantarillas...', 3.2);
+          }
+        }
+      }
+
+      spawnPennywiseFromSewer() {
+        this.pennywise.spawnedTonight = true;
+        this.pennywise.active = true;
+        this.pennywise.hostileNight = true;
+        this.pennywise.hp = 120;
+        this.pennywise.state = 'chase';
+
+        let chosen = this.sewerPositions[0] || { x: 9.5, y: 13.5 };
+        let bestDist = Infinity;
+        for (const s of this.sewerPositions) {
+          const d = Math.hypot(s.x - this.player.x, s.y - this.player.y);
+          if (d > 3.5 && d < bestDist) {
+            bestDist = d;
+            chosen = s;
+          }
+        }
+        this.pennywise.x = chosen.x;
+        this.pennywise.y = chosen.y;
+        this.audio.playPennywiseSpawn();
+        this.screenShake = 0.55;
+        this.showBanner('¡2:00 AM! Pennywise ha emergido desde las alcantarillas con su globo rojo...', 4.8);
+      }
+
+      updatePennywise(dt) {
+        this.pennywise.animTime += dt;
+        this.pennywise.balloonBob = Math.sin(this.pennywise.animTime * 3.5) * 0.08;
+        if (this.pennywise.attackCooldown > 0) {
+          this.pennywise.attackCooldown = Math.max(0, this.pennywise.attackCooldown - dt);
+        }
+
+        const dx = this.player.x - this.pennywise.x;
+        const dy = this.player.y - this.pennywise.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+
+        this.audio.setAtmosphereIntensity(Math.max(0, 1 - dist / 14));
+
+        if (this.pennywise.hostileNight && dist < 1.25) {
+          this.pennywise.state = 'attack';
+          if (this.pennywise.attackCooldown <= 0) {
+            this.pennywise.attackCooldown = 1.25;
+            this.player.hp = Math.max(0, this.player.hp - 22);
+            this.player.hurtFlash = 1.0;
+            this.screenShake = 0.65;
+            this.audio.playHurt();
+            this.showBanner('¡Pennywise te ha atacado! Usa [E] para aplicar un vendaje.', 2.2);
+
+            if (this.player.hp <= 0) {
+              this.triggerGameOver();
+            }
+          }
+          return;
+        }
+
+        if (this.pennywise.hostileNight) {
+          this.pennywise.state = 'chase';
+          const speed = dist < 10 ? 3.2 : 2.3;
+          const stepX = (dx / dist) * speed * dt;
+          const stepY = (dy / dist) * speed * dt;
+
+          if (this.canMoveTo(this.pennywise.x + stepX, this.pennywise.y, 0.22)) {
+            this.pennywise.x += stepX;
+          } else {
+            const sideX = (-dy / dist) * speed * 0.85 * dt;
+            if (this.canMoveTo(this.pennywise.x + sideX, this.pennywise.y, 0.22)) {
+              this.pennywise.x += sideX;
+            }
+          }
+
+          if (this.canMoveTo(this.pennywise.x, this.pennywise.y + stepY, 0.22)) {
+            this.pennywise.y += stepY;
+          } else {
+            const sideY = (dx / dist) * speed * 0.85 * dt;
+            if (this.canMoveTo(this.pennywise.x, this.pennywise.y + sideY, 0.22)) {
+              this.pennywise.y += sideY;
+            }
+          }
+        } else {
+          this.pennywise.state = 'stalk';
+          const patrolX = 9.5 + Math.cos(this.pennywise.animTime * 0.8) * 1.4;
+          const patrolY = 13.5 + Math.sin(this.pennywise.animTime * 0.8) * 1.4;
+          if (this.canMoveTo(patrolX, patrolY, 0.22)) {
+            this.pennywise.x = patrolX;
+            this.pennywise.y = patrolY;
+          }
+        }
+      }
+
+      triggerGameOver() {
+        this.gameOver = true;
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.endContainer.removeAll(true);
+        const bg = this.add.rectangle(0, 0, 560, 290, 0x0b0507, 0.95).setStrokeStyle(2, 0xef4444);
+        const title = this.add.text(0, -70, 'HAS MUERTO', {
+          fontSize: '36px', fontStyle: 'bold', fill: '#ff2a2a'
+        }).setOrigin(0.5);
+        const desc = this.add.text(0, -5, `Pennywise acabó con Pennywase en el Día ${this.day} (${this.formatClock()}).`, {
+          fontSize: '18px', fill: '#e2e8f0', align: 'center'
+        }).setOrigin(0.5);
+        const retry = this.add.text(0, 65, 'Presiona [R] para intentar sobrevivir de nuevo', {
+          fontSize: '17px', fontStyle: 'bold', fill: '#fca5a5'
+        }).setOrigin(0.5);
+        this.endContainer.add([bg, title, desc, retry]).setVisible(true);
+      }
+
+      triggerVictory() {
+        this.victory = true;
+        if (document.pointerLockElement) document.exitPointerLock();
+        this.endContainer.removeAll(true);
+        const bg = this.add.rectangle(0, 0, 600, 300, 0x06100b, 0.95).setStrokeStyle(2, 0x22c55e);
+        const title = this.add.text(0, -72, '¡SOBREVIVISTE LOS 7 DÍAS!', {
+          fontSize: '32px', fontStyle: 'bold', fill: '#4ade80'
+        }).setOrigin(0.5);
+        const desc = this.add.text(0, -5, 'Pennywase resistió las siete noches en la ciudad abandonada\ny venció el horror de Pennywise.', {
+          fontSize: '18px', fill: '#e2e8f0', align: 'center', lineSpacing: 6
+        }).setOrigin(0.5);
+        const retry = this.add.text(0, 72, 'Presiona [R] para jugar otra partida', {
+          fontSize: '17px', fontStyle: 'bold', fill: '#86efac'
+        }).setOrigin(0.5);
+        this.endContainer.add([bg, title, desc, retry]).setVisible(true);
+      }
+
+      renderRaycaster(time) {
+        const ctx = this.rayCtx;
+        const img = this.rayImage;
+        const data = img.data;
+        const light = this.getLightingState();
+
+        const flicker = light.isNight
+          ? (0.9 + 0.1 * Math.sin(time * 0.019) * Math.cos(time * 0.037))
+          : 1.0;
+
+        const bobOffset = Math.sin(this.player.bobPhase) * 5;
+        const horizon = Math.floor(RAY_H / 2 + bobOffset);
+
+        for (let y = 0; y < RAY_H; y++) {
+          const isCeiling = y < horizon;
+          let r, g, b;
+          if (isCeiling) {
+            const t = 1 - y / Math.max(1, horizon);
+            r = Math.floor((light.tintR * 0.4 + 24) * light.ambient * (0.65 + 0.35 * t));
+            g = Math.floor((light.tintG * 0.4 + 28) * light.ambient * (0.65 + 0.35 * t));
+            b = Math.floor((light.tintB * 0.5 + 42) * light.ambient * (0.65 + 0.35 * t));
+          } else {
+            const distFloor = (RAY_H * 0.5) / Math.max(1, y - horizon);
+            const fogFactor = Math.min(0.85, (distFloor / 15) * light.fog);
+            const baseConcrete = 104 * light.ambient * flicker;
+            r = Math.floor(baseConcrete * (1 - fogFactor) + light.tintR * 0.35 * fogFactor);
+            g = Math.floor(baseConcrete * (1 - fogFactor) + light.tintG * 0.35 * fogFactor);
+            b = Math.floor(baseConcrete * (1.05 - fogFactor) + light.tintB * 0.45 * fogFactor);
+          }
+
+          const rowStart = y * RAY_W * 4;
+          for (let x = 0; x < RAY_W; x++) {
+            const idx = rowStart + x * 4;
+            data[idx] = Math.max(0, Math.min(255, r));
+            data[idx + 1] = Math.max(0, Math.min(255, g));
+            data[idx + 2] = Math.max(0, Math.min(255, b));
+            data[idx + 3] = 255;
+          }
+        }
+
+        const fov = 1.15;
+        const dirX = Math.cos(this.player.angle);
+        const dirY = Math.sin(this.player.angle);
+        const planeX = -dirY * Math.tan(fov / 2);
+        const planeY = dirX * Math.tan(fov / 2);
+
+        const wallColumns = [];
+
+        for (let x = 0; x < RAY_W; x++) {
+          const cameraX = (2 * x) / RAY_W - 1;
+          const rayDirX = dirX + planeX * cameraX;
+          const rayDirY = dirY + planeY * cameraX;
+
+          let mapX = Math.floor(this.player.x);
+          let mapY = Math.floor(this.player.y);
+
+          const deltaDistX = Math.abs(rayDirX) < 1e-6 ? 1e30 : Math.abs(1 / rayDirX);
+          const deltaDistY = Math.abs(rayDirY) < 1e-6 ? 1e30 : Math.abs(1 / rayDirY);
+
+          let stepX, sideDistX;
+          if (rayDirX < 0) {
+            stepX = -1;
+            sideDistX = (this.player.x - mapX) * deltaDistX;
+          } else {
+            stepX = 1;
+            sideDistX = (mapX + 1.0 - this.player.x) * deltaDistX;
+          }
+
+          let stepY, sideDistY;
+          if (rayDirY < 0) {
+            stepY = -1;
+            sideDistY = (this.player.y - mapY) * deltaDistY;
+          } else {
+            stepY = 1;
+            sideDistY = (mapY + 1.0 - this.player.y) * deltaDistY;
+          }
+
+          let hit = 0;
+          let side = 0;
+          let safety = 0;
+          while (hit === 0 && safety < 64) {
+            safety++;
+            if (sideDistX < sideDistY) {
+              sideDistX += deltaDistX;
+              mapX += stepX;
+              side = 0;
+            } else {
+              sideDistY += deltaDistY;
+              mapY += stepY;
+              side = 1;
+            }
+            if (mapX < 0 || mapY < 0 || mapX >= MAP_SIZE || mapY >= MAP_SIZE) {
+              hit = 2;
+              break;
+            }
+            const cell = this.map[mapY][mapX];
+            if (cell > 0 && cell !== 7) {
+              hit = cell;
+            }
+          }
+
+          const perpWallDist = Math.max(
+            0.12,
+            side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY)
+          );
+          this.zBuffer[x] = perpWallDist;
+
+          const lineHeight = Math.floor(RAY_H / perpWallDist);
+          const drawStart = Math.max(0, Math.floor(-lineHeight / 2 + horizon));
+          const drawEnd = Math.min(RAY_H - 1, Math.floor(lineHeight / 2 + horizon));
+
+          let baseR = 140, baseG = 135, baseB = 130;
+          if (hit === 1) { baseR = 165; baseG = 122; baseB = 92; }
+          else if (hit === 2) { baseR = 185; baseG = 195; baseB = 205; }
+          else if (hit === 3) { baseR = 115; baseG = 145; baseB = 175; }
+          else if (hit === 4) { baseR = 185; baseG = 138; baseB = 74; }
+          else if (hit === 5) { baseR = 145; baseG = 58; baseB = 58; }
+          else if (hit === 6) { baseR = 145; baseG = 92; baseB = 48; }
+          else if (hit === 8) { baseR = 125; baseG = 112; baseB = 96; }
+
+          const sideShade = side === 1 ? 0.78 : 1.0;
+          const fog = Math.min(0.85, (perpWallDist / 15) * light.fog);
+          const lit = Math.max(0.24, light.ambient * sideShade * flicker);
+
+          const r = Math.floor((baseR * lit) * (1 - fog) + light.tintR * 0.35 * fog);
+          const g = Math.floor((baseG * lit) * (1 - fog) + light.tintG * 0.35 * fog);
+          const b = Math.floor((baseB * lit) * (1 - fog) + light.tintB * 0.45 * fog);
+
+          wallColumns.push({ x, drawStart, drawEnd, r, g, b });
+        }
+
+        for (const col of wallColumns) {
+          for (let y = col.drawStart; y <= col.drawEnd; y++) {
+            const idx = (y * RAY_W + col.x) * 4;
+            data[idx] = Math.max(0, Math.min(255, col.r));
+            data[idx + 1] = Math.max(0, Math.min(255, col.g));
+            data[idx + 2] = Math.max(0, Math.min(255, col.b));
+            data[idx + 3] = 255;
+          }
+        }
+
+        ctx.putImageData(img, 0, 0);
+
+        const sprites = [];
+        for (const s of this.sewerPositions) {
+          sprites.push({ x: s.x, y: s.y, kind: 'sewer' });
+        }
+        for (const p of this.pickups) {
+          if (!p.collected) sprites.push({ x: p.x, y: p.y, kind: 'bandage' });
+        }
+        if (this.pennywise.active) {
+          sprites.push({ x: this.pennywise.x, y: this.pennywise.y, kind: 'pennywise' });
+        }
+
+        sprites.sort((a, b) => {
+          const da = (a.x - this.player.x) ** 2 + (a.y - this.player.y) ** 2;
+          const db = (b.x - this.player.x) ** 2 + (b.y - this.player.y) ** 2;
+          return db - da;
+        });
+
+        const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+
+        for (const sp of sprites) {
+          const relX = sp.x - this.player.x;
+          const relY = sp.y - this.player.y;
+          const transformX = invDet * (dirY * relX - dirX * relY);
+          const transformY = invDet * (-planeY * relX + planeX * relY);
+
+          if (transformY <= 0.15 || transformY > 16) continue;
+
+          const screenX = Math.floor((RAY_W / 2) * (1 + transformX / transformY));
+          const spriteH = Math.abs(Math.floor(RAY_H / transformY));
+          const spriteW = spriteH;
+
+          const centerCol = Math.max(0, Math.min(RAY_W - 1, screenX));
+          if (this.zBuffer[centerCol] < transformY) continue;
+
+          if (sp.kind === 'sewer') {
+            const w = Math.max(8, Math.floor(spriteW * 0.45));
+            const h = Math.max(4, Math.floor(spriteH * 0.08));
+            ctx.fillStyle = '#18181b';
+            ctx.fillRect(screenX - w / 2, horizon + spriteH * 0.42, w, h);
+            ctx.strokeStyle = '#ef4444';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(screenX - w / 2, horizon + spriteH * 0.42, w, h);
+          } else if (sp.kind === 'bandage') {
+            const w = Math.max(10, Math.floor(spriteW * 0.24));
+            const h = Math.max(8, Math.floor(spriteH * 0.16));
+            const py = horizon + spriteH * 0.28;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(screenX - w / 2, py, w, h);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(screenX - w * 0.12, py, w * 0.24, h);
+            ctx.fillRect(screenX - w / 2, py + h * 0.35, w, h * 0.3);
+          } else if (sp.kind === 'pennywise') {
+            this.drawPennywiseSprite(ctx, screenX, horizon, spriteW, spriteH);
+          }
+        }
+
+        if (this.viewSprite && this.viewSprite.texture) {
+          this.viewSprite.texture.refresh();
+          const shakeX = this.screenShake > 0 ? (Math.random() - 0.5) * 18 * this.screenShake : 0;
+          const shakeY = this.screenShake > 0 ? (Math.random() - 0.5) * 18 * this.screenShake : 0;
+          this.viewSprite.setPosition(VIEW_W / 2 + shakeX, VIEW_H / 2 + shakeY);
+        }
+      }
+
+      drawPennywiseSprite(ctx, cx, horizon, w, h) {
+        const deform = Math.sin(this.pennywise.animTime * 9) * (w * 0.06);
+        const bodyW = Math.max(14, w * 0.38 + deform);
+        const bodyH = Math.max(28, h * 0.78);
+        const baseY = horizon + h * 0.45;
+        const topY = baseY - bodyH;
+
+        ctx.save();
+        ctx.fillStyle = '#d4d4d8';
+        ctx.beginPath();
+        ctx.moveTo(cx - bodyW * 0.25, topY + bodyH * 0.28);
+        ctx.lineTo(cx - bodyW * 0.58 + deform, baseY);
+        ctx.lineTo(cx + bodyW * 0.58 - deform, baseY);
+        ctx.lineTo(cx + bodyW * 0.25, topY + bodyH * 0.28);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(cx - bodyW * 0.32, topY + bodyH * 0.24, bodyW * 0.64, bodyH * 0.1);
+
+        const headR = Math.max(7, bodyW * 0.35);
+        const headY = topY + bodyH * 0.14;
+        ctx.fillStyle = '#f4f4f5';
+        ctx.beginPath();
+        ctx.ellipse(cx + deform * 0.4, headY, headR * 1.15, headR * 0.92, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(cx - headR * 0.9, headY - headR * 0.2, headR * 0.45, 0, Math.PI * 2);
+        ctx.arc(cx + headR * 0.9, headY - headR * 0.2, headR * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(cx - headR * 0.45, headY - headR * 0.15, headR * 0.22, headR * 0.22);
+        ctx.fillRect(cx + headR * 0.22, headY - headR * 0.15, headR * 0.22, headR * 0.22);
+
+        ctx.strokeStyle = '#991b1b';
+        ctx.lineWidth = Math.max(1.5, headR * 0.14);
+        ctx.beginPath();
+        ctx.arc(cx, headY + headR * 0.25, headR * 0.42, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+
+        const balloonR = Math.max(6, w * 0.11);
+        const balloonX = cx + bodyW * 0.65;
+        const balloonY = topY - balloonR * 1.6 + this.pennywise.balloonBob * h;
+
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(balloonX, balloonY + balloonR);
+        ctx.lineTo(cx + bodyW * 0.35, topY + bodyH * 0.45);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(balloonX, balloonY, balloonR, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      renderHud() {
+        this.hudDayText.setText(`DÍA ${this.day} / ${TOTAL_DAYS}`);
+        const hour = this.getGameHour();
+        const phaseLabel = hour >= 2.0 && hour < 5.5
+          ? 'MADRUGADA (PENNYWISE CAZANDO)'
+          : (hour >= 5.5 && hour < 18.0 ? 'DÍA' : 'NOCHE');
+        this.hudClockText.setText(`${this.formatClock()} — ${phaseLabel}`);
+
+        const target = this.getLookTarget();
+        if (!this.gameOver && !this.victory && !this.isPaused) {
+          if (target && target.kind === 'pickup') {
+            this.hudPromptText.setText('[E] Recoger vendaje');
+          } else if (target && target.kind === 'door') {
+            this.hudPromptText.setText('[E] Abrir puerta');
+          } else {
+            this.hudPromptText.setText('');
+          }
+        } else {
+          this.hudPromptText.setText('');
+        }
+
+        this.hudBannerText.setText(this.statusMessage);
+
+        const g = this.hudGraphics;
+        g.clear();
+
+        if (this.player.hurtFlash > 0) {
+          g.fillStyle(0xdc2626, this.player.hurtFlash * 0.38);
+          g.fillRect(0, 0, VIEW_W, VIEW_H);
+        }
+
+        const barX = 24;
+        const hpY = VIEW_H - 72;
+        const barW = 240;
+        const barH = 18;
+        g.fillStyle(0x111827, 0.88);
+        g.fillRect(barX, hpY, barW, barH);
+        g.fillStyle(0xef4444, 0.95);
+        g.fillRect(barX, hpY, barW * (this.player.hp / this.player.maxHp), barH);
+        g.lineStyle(2, 0xf87171, 0.9);
+        g.strokeRect(barX, hpY, barW, barH);
+
+        const stamY = VIEW_H - 42;
+        g.fillStyle(0x111827, 0.88);
+        g.fillRect(barX, stamY, barW, barH);
+        g.fillStyle(this.player.staminaExhausted ? 0x64748b : 0x38bdf8, 0.95);
+        g.fillRect(barX, stamY, barW * (this.player.stamina / this.player.maxStamina), barH);
+        g.lineStyle(2, 0x7dd3fc, 0.9);
+        g.strokeRect(barX, stamY, barW, barH);
+
+        this.hpLabel.setText(`VIDA ${Math.ceil(this.player.hp)}%`);
+        this.stamLabel.setText(`ESTAMINA ${Math.ceil(this.player.stamina)}%`);
+        this.bandageLabel.setText(`VENDAJES: ${this.player.bandages}  [E]`);
+
+        g.fillStyle(0xffffff, 0.8);
+        g.fillRect(VIEW_W / 2 - 2, VIEW_H / 2 - 2, 4, 4);
+
+        const slashOffset = this.player.slashTimer > 0
+          ? Math.sin((1 - this.player.slashTimer / 0.22) * Math.PI)
+          : 0;
+        const bobX = Math.cos(this.player.bobPhase * 0.5) * 8;
+        const bobY = Math.abs(Math.sin(this.player.bobPhase)) * 8;
+
+        const knifeBaseX = VIEW_W * 0.72 + bobX - slashOffset * 130;
+        const knifeBaseY = VIEW_H * 0.84 + bobY - slashOffset * 95;
+
+        g.fillStyle(0xe2e8f0, 1);
+        g.fillTriangle(
+          knifeBaseX, knifeBaseY,
+          knifeBaseX + 34, knifeBaseY - 95,
+          knifeBaseX + 52, knifeBaseY - 78
+        );
+        g.fillStyle(0x1e293b, 1);
+        g.fillRect(knifeBaseX - 8, knifeBaseY - 6, 26, 36);
+      }
+    }
+
+    const config = {
+      type: Phaser.AUTO,
+      width: VIEW_W,
+      height: VIEW_H,
+      parent: 'game-container',
+      backgroundColor: '#050507',
+      scene: [HorrorGameScene],
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH
+      }
+    };
+
+    const game = new Phaser.Game(config);
+
+    const overlay = document.getElementById('overlay-prompt');
+    const btnPlay = document.getElementById('btn-play');
+    btnPlay.addEventListener('click', () => {
+      overlay.style.display = 'none';
+      const scene = game.scene.getScene('HorrorGameScene');
+      if (scene) {
+        scene.audio.init();
+        if (scene.input.mouse.requestPointerLock) {
+          try {
+            scene.input.mouse.requestPointerLock();
+          } catch (_) {}
+        }
+      }
+    });
+  })();
+  </script>
+</body>
+</html>
+
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pennywise: 7 días de terror</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #050507;
+      color: #e5e5e5;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    #overlay-prompt {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 5, 8, 0.94);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      text-align: center;
+      padding: 24px;
+      gap: 16px;
+    }
+
+    #overlay-prompt h1 {
+      font-size: clamp(2rem, 5vw, 3.6rem);
+      letter-spacing: 3px;
+      color: #ff2020;
+      text-shadow: 0 0 24px rgba(255, 25, 25, 0.8);
+      text-transform: uppercase;
+    }
+
+    #overlay-prompt p {
+      max-width: 680px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      font-size: 0.98rem;
+    }
+
+    .btn-start {
+      margin-top: 8px;
+      padding: 14px 34px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: white;
+      background: linear-gradient(135deg, #7f0000, #dc2626);
+      border: 1px solid #f87171;
+      border-radius: 6px;
+      cursor: pointer;
+      box-shadow: 0 0 25px rgba(220, 38, 38, 0.45);
+    }
+
+    .btn-start:hover {
+      transform: scale(1.03);
+      filter: brightness(1.12);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px 18px;
+      max-width: 680px;
+      width: 100%;
+      background: rgba(18, 18, 26, 0.85);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 14px 18px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+
+    .controls-grid span strong {
+      color: #fca5a5;
+    }
+  </style>
+</head>
+
+<body>
+
+<div id="game-container"></div>
+
+<div id="overlay-prompt">
+
+  <h1>Pennywise: 7 días de terror</h1>
+
+  <p>
+    Eres Pennywase. Sobrevive 7 días en una ciudad abandonada.
+    Explora casas, hospitales, tiendas y alcantarillas.
+    A las 2:00 AM aparece Pennywise con su globo rojo.
+    Encuentra la puerta trasera y consigue escapar al exterior.
+  </p>
+
+  <div class="controls-grid">
+    <span><strong>WASD / Flechas:</strong> Moverse</span>
+    <span><strong>Ratón:</strong> Mirar</span>
+    <span><strong>SHIFT:</strong> Correr</span>
+    <span><strong>E:</strong> Interactuar</span>
+    <span><strong>Clic izquierdo:</strong> Atacar</span>
+    <span><strong>ESC:</strong> Pausar</span>
+  </div>
+
+  <button class="btn-start" id="btn-play">
+    Entrar a la ciudad
+  </button>
+
+</div>
+
+<script>
+(() => {
+
+const VIEW_W = 1280;
+const VIEW_H = 720;
+
+const RAY_W = 640;
+const RAY_H = 360;
+
+const MAP_SIZE = 32;
+
+const DAY_DURATION_SEC = 600;
+const TOTAL_DAYS = 7;
+
+// CONTINÚA EN LA PARTE 2
+
+
+function createCityMap() {
+
+  const m = Array.from(
+    { length: MAP_SIZE },
+    () => Array(MAP_SIZE).fill(0)
+  );
+
+  // Paredes exteriores
+  for (let i = 0; i < MAP_SIZE; i++) {
+    m[0][i] = 2;
+    m[MAP_SIZE - 1][i] = 2;
+    m[i][0] = 2;
+    m[i][MAP_SIZE - 1] = 2;
+  }
+
+  const stampRect = (x0, y0, w, h, type) => {
+    for (let y = y0; y < y0 + h; y++) {
+      for (let x = x0; x < x0 + w; x++) {
+        if (
+          y > 0 && y < MAP_SIZE - 1 &&
+          x > 0 && x < MAP_SIZE - 1
+        ) {
+          m[y][x] = type;
+        }
+      }
+    }
+  };
+
+  const carveRoom = (x0, y0, w, h, type, doorX, doorY) => {
+    stampRect(x0, y0, w, h, type);
+
+    for (let y = y0 + 1; y < y0 + h - 1; y++) {
+      for (let x = x0 + 1; x < x0 + w - 1; x++) {
+        m[y][x] = 0;
+      }
+    }
+
+    if (doorX !== undefined && doorY !== undefined) {
+      m[doorY][doorX] = 6;
+    }
+  };
+
+  // CASAS ABANDONADAS
+  carveRoom(2, 2, 6, 5, 1, 5, 6);
+  stampRect(4, 2, 1, 3, 1);
+  m[4][4] = 0;
+
+  carveRoom(10, 2, 6, 5, 1, 13, 6);
+
+  // HOSPITAL DESTRUIDO
+  carveRoom(18, 2, 11, 6, 2, 22, 7);
+  stampRect(22, 2, 1, 4, 2);
+  m[3][22] = 6;
+
+  // TIENDAS
+  carveRoom(2, 10, 6, 6, 3, 7, 13);
+
+  // EDIFICIO DERRUMBABLE
+  carveRoom(11, 10, 6, 6, 4, 14, 15);
+  m[12][13] = 4;
+  m[13][13] = 4;
+
+  // CASA DERECHA
+  carveRoom(25, 10, 5, 6, 1, 25, 13);
+
+  // TIENDA INFERIOR
+  carveRoom(2, 25, 7, 5, 3, 6, 25);
+
+  // EDIFICIO INFERIOR
+  carveRoom(12, 25, 7, 5, 4, 15, 25);
+
+  // ALA CLÍNICA
+  carveRoom(22, 25, 7, 5, 2, 25, 25);
+
+  // ZONA INICIAL
+  // Pared trasera y puerta de salida
+  // El jugador comienza en 9.5, 18.5
+
+  m[20][8] = 1;
+  m[20][9] = 6;
+  m[20][10] = 1;
+
+  // Exterior detrás de la puerta
+  for (let y = 21; y <= 29; y++) {
+    for (let x = 7; x <= 11; x++) {
+      m[y][x] = 0;
+    }
+  }
+
+  // Paredes laterales del camino exterior
+  m[21][7] = 1;
+  m[21][11] = 1;
+
+  // VEHÍCULOS DESTRUIDOS
+  const wrecks = [
+    [9, 8],
+    [17, 7],
+    [15, 19],
+    [20, 22],
+    [6, 18],
+    [27, 19]
+  ];
+
+  for (const [x, y] of wrecks) {
+    if (m[y][x] === 0) {
+      m[y][x] = 5;
+    }
+  }
+
+  // ALCANTARILLAS
+  const sewers = [
+    [9, 13],
+    [19, 14],
+    [10, 21],
+    [24, 18],
+    [15, 8]
+  ];
+
+  const sewerPositions = [];
+
+  for (const [x, y] of sewers) {
+    if (m[y][x] === 0) {
+      m[y][x] = 7;
+
+      sewerPositions.push({
+        x: x + 0.5,
+        y: y + 0.5
+      });
+    }
+  }
+
+  // EDIFICIOS DERRUMBABLES
+  const collapsibleBuildings = [
+    {
+      id: 'bldg_center',
+      x0: 11,
+      y0: 10,
+      w: 6,
+      h: 6,
+      triggerX: 14.5,
+      triggerY: 16.2,
+      collapsed: false
+    },
+    {
+      id: 'bldg_south',
+      x0: 12,
+      y0: 25,
+      w: 7,
+      h: 5,
+      triggerX: 15.5,
+      triggerY: 24.2,
+      collapsed: false
+    }
+  ];
+
+  // VENDAJES
+  const pickups = [
+    { id: 1, type: 'bandage', x: 11.5, y: 18.2, collected: false },
+    { id: 2, type: 'bandage', x: 6.2, y: 3.5, collected: false },
+    { id: 3, type: 'bandage', x: 12.5, y: 4.0, collected: false },
+    { id: 4, type: 'bandage', x: 20.0, y: 4.2, collected: false },
+    { id: 5, type: 'bandage', x: 26.0, y: 4.5, collected: false },
+    { id: 6, type: 'bandage', x: 4.0, y: 12.5, collected: false },
+    { id: 7, type: 'bandage', x: 27.2, y: 12.5, collected: false },
+    { id: 8, type: 'bandage', x: 4.5, y: 27.5, collected: false },
+    { id: 9, type: 'bandage', x: 24.5, y: 27.5, collected: false }
+  ];
+
+  return {
+    map: m,
+    sewerPositions,
+    collapsibleBuildings,
+    pickups
+  };
+}
+
+// CONTINÚA EN LA PARTE 3
+
+class HorrorAudio {
+
+  constructor() {
+    this.ctx = null;
+    this.droneGain = null;
+  }
+
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+      return;
+    }
+
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+
+    this.ctx = new AudioCtx();
+
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+
+    this.droneGain = this.ctx.createGain();
+
+    osc1.type = 'sawtooth';
+    osc1.frequency.value = 42;
+
+    osc2.type = 'triangle';
+    osc2.frequency.value = 63.5;
+
+    filter.type = 'lowpass';
+    filter.frequency.value = 150;
+
+    this.droneGain.gain.value = 0.04;
+
+    osc1.connect(filter);
+    osc2.connect(filter);
+    filter.connect(this.droneGain);
+    this.droneGain.connect(this.ctx.destination);
+
+    osc1.start();
+    osc2.start();
+  }
+
+  setAtmosphereIntensity(level) {
+    if (!this.ctx || !this.droneGain) return;
+
+    this.droneGain.gain.setTargetAtTime(
+      0.04 + level * 0.11,
+      this.ctx.currentTime,
+      0.15
+    );
+  }
+
+  playStep(running) {
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+
+    osc.frequency.setValueAtTime(
+      running ? 105 : 78,
+      now
+    );
+
+    osc.frequency.exponentialRampToValueAtTime(
+      34,
+      now + 0.08
+    );
+
+    gain.gain.setValueAtTime(
+      running ? 0.08 : 0.045,
+      now
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      now + 0.09
+    );
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.095);
+  }
+
+  playSlash() {
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const size = Math.floor(this.ctx.sampleRate * 0.14);
+
+    const buffer = this.ctx.createBuffer(
+      1,
+      size,
+      this.ctx.sampleRate
+    );
+
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < size; i++) {
+      data[i] = (Math.random() * 2 - 1) *
+        Math.exp(-i / (size * 0.35));
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+
+    filter.frequency.setValueAtTime(1400, now);
+    filter.frequency.exponentialRampToValueAtTime(
+      420,
+      now + 0.14
+    );
+
+    const gain = this.ctx.createGain();
+
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      now + 0.14
+    );
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    noise.start(now);
+  }
+
+  playDoor() {
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'square';
+
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.linearRampToValueAtTime(
+      95,
+      now + 0.16
+    );
+
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      now + 0.17
+    );
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.18);
+  }
+
+  playPickup() {
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.setValueAtTime(660, now + 0.07);
+
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      now + 0.18
+    );
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.19);
+  }
+
+  playHurt() {
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+
+    osc.frequency.setValueAtTime(210, now);
+    osc.frequency.exponentialRampToValueAtTime(
+      55,
+      now + 0.28
+    );
+
+    gain.gain.setValueAtTime(0.22, now);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      now + 0.3
+    );
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.31);
+  }
+
+  playCollapse() {
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const duration = 0.85;
+
+    const size = Math.floor(
+      this.ctx.sampleRate * duration
+    );
+
+    const buffer = this.ctx.createBuffer(
+      1,
+      size,
+      this.ctx.sampleRate
+    );
+
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < size; i++) {
+      data[i] = (Math.random() * 2 - 1) *
+        Math.exp(-i / (size * 0.45));
+    }
+
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+
+    filter.frequency.setValueAtTime(320, now);
+    filter.frequency.exponentialRampToValueAtTime(
+      65,
+      now + duration
+    );
+
+    const gain = this.ctx.createGain();
+
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      now + duration
+    );
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    noise.start(now);
+  }
+
+  playPennywiseSpawn() {
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sine';
+
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(
+      140,
+      now + 0.65
+    );
+
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      now + 0.7
+    );
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.72);
+  }
+}
+
+
+// ======================================
+// ESCENA PRINCIPAL
+// ======================================
+
+class HorrorGameScene extends Phaser.Scene {
+
+  constructor() {
+    super('HorrorGameScene');
+
+    this.audio = new HorrorAudio();
+  }
+
+  init() {
+
+    const levelData = createCityMap();
+
+    this.map = levelData.map;
+    this.sewerPositions = levelData.sewerPositions;
+    this.collapsibleBuildings = levelData.collapsibleBuildings;
+    this.pickups = levelData.pickups;
+
+    // JUGADOR
+    this.player = {
+      x: 9.5,
+      y: 18.5,
+      angle: -Math.PI / 2,
+
+      hp: 100,
+      maxHp: 100,
+
+      stamina: 100,
+      maxStamina: 100,
+
+      staminaExhausted: false,
+
+      bandages: 2,
+
+      walkSpeed: 2.8,
+      runSpeed: 5.2,
+
+      stepTimer: 0,
+      slashTimer: 0,
+      slashCooldown: 0,
+
+      hurtFlash: 0,
+      bobPhase: 0
+    };
+
+    // TIEMPO
+    this.day = 1;
+
+    const secPerHour = DAY_DURATION_SEC / 24;
+
+    this.dayElapsedSec = 1.92 * secPerHour;
+
+    this.isPaused = false;
+    this.gameOver = false;
+    this.victory = false;
+
+    // PENNYWISE
+    this.pennywise = {
+      active: true,
+      hostileNight: false,
+
+      x: 9.5,
+      y: 13.5,
+
+      hp: 120,
+
+      state: 'stalk',
+
+      animTime: 0,
+      attackCooldown: 0,
+
+      balloonBob: 0,
+      spawnedTonight: false
+    };
+
+    this.statusMessage =
+      'Ciudad abandonada: explora y busca vendajes.';
+
+    this.statusTimer = 5;
+
+    this.screenShake = 0;
+
+    this.zBuffer = new Float32Array(RAY_W);
+  }
+
+// CONTINÚA EN LA PARTE 4
+
+  create() {
+
+    // CANVAS DEL JUEGO
+    this.rayCanvas = document.createElement('canvas');
+    this.rayCanvas.width = RAY_W;
+    this.rayCanvas.height = RAY_H;
+
+    this.rayCtx = this.rayCanvas.getContext('2d');
+    this.rayImage = this.rayCtx.createImageData(
+      RAY_W,
+      RAY_H
+    );
+
+    if (this.textures.exists('rayView')) {
+      this.textures.remove('rayView');
+    }
+
+    this.textures.addCanvas('rayView', this.rayCanvas);
+
+    this.viewSprite = this.add.image(
+      VIEW_W / 2,
+      VIEW_H / 2,
+      'rayView'
+    );
+
+    this.viewSprite
+      .setDisplaySize(VIEW_W, VIEW_H)
+      .setDepth(1);
+
+    this.renderRaycaster(0);
+
+    // HUD
+    this.hudGraphics = this.add.graphics().setDepth(5);
+
+    this.hudDayText = this.add.text(24, 18, '', {
+      fontSize: '20px',
+      fontStyle: 'bold',
+      fill: '#f8fafc',
+      stroke: '#000000',
+      strokeThickness: 4
+    }).setDepth(10);
+
+    this.hudClockText = this.add.text(24, 44, '', {
+      fontSize: '17px',
+      fill: '#fca5a5',
+      stroke: '#000000',
+      strokeThickness: 3
+    }).setDepth(10);
+
+    this.hudPromptText = this.add.text(
+      VIEW_W / 2,
+      VIEW_H - 110,
+      '',
+      {
+        fontSize: '18px',
+        fontStyle: 'bold',
+        fill: '#fef08a',
+        stroke: '#000000',
+        strokeThickness: 4,
+        align: 'center'
+      }
+    ).setOrigin(0.5).setDepth(10);
+
+    this.hudBannerText = this.add.text(
+      VIEW_W / 2,
+      92,
+      '',
+      {
+        fontSize: '18px',
+        fontStyle: 'bold',
+        fill: '#f87171',
+        stroke: '#000000',
+        strokeThickness: 4,
+        align: 'center'
+      }
+    ).setOrigin(0.5).setDepth(10);
+
+    this.hpLabel = this.add.text(
+      276,
+      VIEW_H - 74,
+      '',
+      {
+        fontSize: '15px',
+        fontStyle: 'bold',
+        fill: '#fca5a5',
+        stroke: '#000',
+        strokeThickness: 3
+      }
+    ).setDepth(10);
+
+    this.stamLabel = this.add.text(
+      276,
+      VIEW_H - 44,
+      '',
+      {
+        fontSize: '15px',
+        fontStyle: 'bold',
+        fill: '#bae6fd',
+        stroke: '#000',
+        strokeThickness: 3
+      }
+    ).setDepth(10);
+
+    this.bandageLabel = this.add.text(
+      VIEW_W - 260,
+      VIEW_H - 58,
+      '',
+      {
+        fontSize: '17px',
+        fontStyle: 'bold',
+        fill: '#fef08a',
+        stroke: '#000',
+        strokeThickness: 3
+      }
+    ).setDepth(10);
+
+    // PAUSA
+    this.pauseContainer = this.add.container(
+      VIEW_W / 2,
+      VIEW_H / 2
+    ).setDepth(15).setVisible(false);
+
+    const pauseBg = this.add.rectangle(
+      0, 0, 540, 270,
+      0x09090f, 0.94
+    ).setStrokeStyle(2, 0xdc2626);
+
+    const pauseTitle = this.add.text(
+      0, -68,
+      'JUEGO EN PAUSA',
+      {
+        fontSize: '30px',
+        fontStyle: 'bold',
+        fill: '#ff4d4d'
+      }
+    ).setOrigin(0.5);
+
+    const pauseInfo = this.add.text(
+      0, 8,
+      'Presiona ESC para continuar\n[T] Adelantar 1 hora   |   [R] Reiniciar partida',
+      {
+        fontSize: '17px',
+        fill: '#e2e8f0',
+        align: 'center',
+        lineSpacing: 8
+      }
+    ).setOrigin(0.5);
+
+    this.pauseContainer.add([
+      pauseBg,
+      pauseTitle,
+      pauseInfo
+    ]);
+
+    this.endContainer = this.add.container(
+      VIEW_W / 2,
+      VIEW_H / 2
+    ).setDepth(15).setVisible(false);
+
+    // CONTROLES
+    this.cursors = this.input.keyboard.createCursorKeys();
+
+    this.keys = this.input.keyboard.addKeys({
+      W: Phaser.Input.Keyboard.KeyCodes.W,
+      A: Phaser.Input.Keyboard.KeyCodes.A,
+      S: Phaser.Input.Keyboard.KeyCodes.S,
+      D: Phaser.Input.Keyboard.KeyCodes.D,
+
+      SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+      E: Phaser.Input.Keyboard.KeyCodes.E,
+
+      ESC: Phaser.Input.Keyboard.KeyCodes.ESC,
+      T: Phaser.Input.Keyboard.KeyCodes.T,
+      R: Phaser.Input.Keyboard.KeyCodes.R,
+
+      LEFT: Phaser.Input.Keyboard.KeyCodes.LEFT,
+      RIGHT: Phaser.Input.Keyboard.KeyCodes.RIGHT
+    });
+
+    // RATÓN Y ATAQUE
+    this.input.on('pointerdown', (pointer) => {
+
+      this.audio.init();
+
+      if (
+        this.gameOver ||
+        this.victory ||
+        this.isPaused
+      ) return;
+
+      if (
+        !this.input.mouse.locked &&
+        this.input.mouse.requestPointerLock
+      ) {
+        this.input.mouse.requestPointerLock();
+      }
+
+      if (pointer.leftButtonDown()) {
+        this.attackWithKnife();
+      }
+    });
+
+    this.input.on('pointermove', (pointer) => {
+
+      if (
+        this.gameOver ||
+        this.victory ||
+        this.isPaused
+      ) return;
+
+      if (this.input.mouse.locked) {
+        this.player.angle += pointer.movementX * 0.0024;
+      } else if (pointer.isDown) {
+        this.player.angle += pointer.movementX * 0.0032;
+      }
+    });
+
+    // PAUSA
+    this.input.keyboard.on('keydown-ESC', () => {
+
+      if (this.gameOver || this.victory) return;
+
+      this.togglePause();
+    });
+
+    // INTERACTUAR
+    this.input.keyboard.on('keydown-E', () => {
+
+      this.audio.init();
+
+      if (
+        this.gameOver ||
+        this.victory ||
+        this.isPaused
+      ) return;
+
+      this.handleInteractOrBandage();
+    });
+
+    // ADELANTAR UNA HORA
+    this.input.keyboard.on('keydown-T', () => {
+
+      this.audio.init();
+
+      if (this.gameOver || this.victory) return;
+
+      this.dayElapsedSec += DAY_DURATION_SEC / 24;
+
+      this.showBanner('Tiempo adelantado +1 hora');
+    });
+
+    // REINICIAR
+    this.input.keyboard.on('keydown-R', () => {
+
+      if (
+        this.isPaused ||
+        this.gameOver ||
+        this.victory
+      ) {
+        this.restartGame();
+      }
+    });
+  }
+
+
+  // ==================================
+  // PAUSA Y REINICIO
+  // ==================================
+
+  togglePause() {
+
+    this.isPaused = !this.isPaused;
+
+    this.pauseContainer.setVisible(this.isPaused);
+
+    if (
+      this.isPaused &&
+      document.pointerLockElement
+    ) {
+      document.exitPointerLock();
+    }
+  }
+
+  restartGame() {
+
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+
+    this.scene.restart();
+  }
+
+  showBanner(message, duration = 3.2) {
+
+    this.statusMessage = message;
+    this.statusTimer = duration;
+  }
+
+
+  // ==================================
+  // RELOJ DEL JUEGO
+  // ==================================
+
+  getGameHour() {
+
+    const frac =
+      (this.dayElapsedSec % DAY_DURATION_SEC) /
+      DAY_DURATION_SEC;
+
+    return frac * 24;
+  }
+
+  formatClock() {
+
+    const hourFloat = this.getGameHour();
+
+    const hh = Math.floor(hourFloat) % 24;
+
+    const mm = Math.floor(
+      (hourFloat - Math.floor(hourFloat)) * 60
+    );
+
+    return (
+      String(hh).padStart(2, '0') +
+      ':' +
+      String(mm).padStart(2, '0')
+    );
+  }
+
+
+  // ==================================
+  // CIELO Y LUZ
+  // ==================================
+
+  getLightingState() {
+
+    const h = this.getGameHour();
+
+    // NOCHE: 20:00 A 06:00
+    if (h >= 20 || h < 6) {
+
+      return {
+        ambient: 0.25,
+        fog: 0.65,
+        tintR: 15,
+        tintG: 15,
+        tintB: 45,
+        isNight: true
+      };
+    }
+
+    // AMANECER: 06:00 A 08:00
+    if (h < 8) {
+
+      const t = (h - 6) / 2;
+
+      return {
+        ambient: 0.25 + t * 0.60,
+        fog: 0.65 - t * 0.35,
+
+        tintR: Math.floor(15 + t * 190),
+        tintG: Math.floor(15 + t * 175),
+        tintB: Math.floor(45 + t * 160),
+
+        isNight: false
+      };
+    }
+
+    // DÍA
+    if (h < 18) {
+
+      return {
+        ambient: 0.90,
+        fog: 0.25,
+        tintR: 210,
+        tintG: 215,
+        tintB: 225,
+        isNight: false
+      };
+    }
+
+    // ATARDECER: 18:00 A 20:00
+    const t = (h - 18) / 2;
+
+    return {
+      ambient: 0.90 - t * 0.65,
+      fog: 0.25 + t * 0.40,
+
+      tintR: Math.floor(210 - t * 180),
+      tintG: Math.floor(215 - t * 170),
+      tintB: Math.floor(225 - t * 160),
+
+      isNight: true
+    };
+  }
+
+
+// CONTINÚA EN LA PARTE 5
+
+  isSolidTile(tx, ty) {
+    if (tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE) {
+      return true;
+    }
+
+    const tile = this.map[ty][tx];
+    return tile !== 0 && tile !== 7;
+  }
+
+  canMoveTo(x, y, radius = 0.24) {
+    const offsets = [
+      [-radius, -radius],
+      [radius, -radius],
+      [-radius, radius],
+      [radius, radius]
+    ];
+
+    for (const [ox, oy] of offsets) {
+      if (this.isSolidTile(
+        Math.floor(x + ox),
+        Math.floor(y + oy)
+      )) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  update(time, delta) {
+    const dt = Math.min(delta / 1000, 0.05);
+
+    if (this.isPaused || this.gameOver || this.victory) {
+      this.renderHud();
+      return;
+    }
+
+    this.dayElapsedSec += dt;
+
+    if (this.dayElapsedSec >= DAY_DURATION_SEC) {
+      this.dayElapsedSec -= DAY_DURATION_SEC;
+
+      if (this.day >= TOTAL_DAYS) {
+        this.triggerVictory();
+        return;
+      }
+
+      this.day++;
+      this.pennywise.hostileNight = false;
+      this.pennywise.spawnedTonight = false;
+
+      this.showBanner(`¡Comienza el Día ${this.day}!`, 4);
+    }
+
+    const hour = this.getGameHour();
+
+    if (hour >= 2 && hour < 6) {
+      if (!this.pennywise.spawnedTonight) {
+        this.spawnPennywiseFromSewer();
+      }
+
+      this.pennywise.hostileNight = true;
+      this.pennywise.active = true;
+    } else {
+      this.pennywise.hostileNight = false;
+    }
+
+    this.updateCollapsibleBuildings();
+    this.updatePlayer(dt);
+
+    if (this.pennywise.active) {
+      this.updatePennywise(dt);
+    }
+
+    if (this.statusTimer > 0) {
+      this.statusTimer -= dt;
+
+      if (this.statusTimer <= 0) {
+        this.statusMessage = '';
+      }
+    }
+
+    if (this.screenShake > 0) {
+      this.screenShake = Math.max(0, this.screenShake - dt * 2.5);
+    }
+
+    if (this.player.hurtFlash > 0) {
+      this.player.hurtFlash = Math.max(
+        0,
+        this.player.hurtFlash - dt * 2.2
+      );
+    }
+
+    this.renderRaycaster(time);
+    this.renderHud();
+  }
+
+  updatePlayer(dt) {
+    let forward = 0;
+    let strafe = 0;
+
+    if (this.cursors.up.isDown || this.keys.W.isDown) forward++;
+    if (this.cursors.down.isDown || this.keys.S.isDown) forward--;
+
+    if (this.keys.A.isDown) strafe--;
+    if (this.keys.D.isDown) strafe++;
+
+    const moving = forward !== 0 || strafe !== 0;
+
+    const running =
+      this.keys.SHIFT.isDown &&
+      moving &&
+      !this.player.staminaExhausted;
+
+    if (running) {
+      this.player.stamina = Math.max(
+        0,
+        this.player.stamina - 24 * dt
+      );
+
+      if (this.player.stamina <= 0) {
+        this.player.staminaExhausted = true;
+      }
+    } else {
+      this.player.stamina = Math.min(
+        100,
+        this.player.stamina + 15 * dt
+      );
+
+      if (this.player.stamina >= 28) {
+        this.player.staminaExhausted = false;
+      }
+    }
+
+    const speed = running ? 5.2 : 2.8;
+
+    if (moving) {
+      const cos = Math.cos(this.player.angle);
+      const sin = Math.sin(this.player.angle);
+
+      let vx = cos * forward - sin * strafe;
+      let vy = sin * forward + cos * strafe;
+
+      const length = Math.hypot(vx, vy) || 1;
+
+      vx = vx / length * speed * dt;
+      vy = vy / length * speed * dt;
+
+      if (this.canMoveTo(this.player.x + vx, this.player.y)) {
+        this.player.x += vx;
+      }
+
+      if (this.canMoveTo(this.player.x, this.player.y + vy)) {
+        this.player.y += vy;
+      }
+
+      this.player.bobPhase += dt * (running ? 14 : 8);
+    }
+
+    if (this.keys.LEFT.isDown) {
+      this.player.angle -= 2.1 * dt;
+    }
+
+    if (this.keys.RIGHT.isDown) {
+      this.player.angle += 2.1 * dt;
+    }
+  }
+
+  triggerGameOver() {
+    this.gameOver = true;
+
+    this.endContainer.removeAll(true);
+
+    const bg = this.add.rectangle(
+      0, 0, 560, 290, 0x0b0507, 0.95
+    ).setStrokeStyle(2, 0xef4444);
+
+    const title = this.add.text(
+      0, -70, 'HAS MUERTO',
+      {
+        fontSize: '36px',
+        fontStyle: 'bold',
+        fill: '#ff2a2a'
+      }
+    ).setOrigin(0.5);
+
+    const desc = this.add.text(
+      0, 0,
+      `Pennywise te atrapó en el Día ${this.day}.`,
+      {
+        fontSize: '18px',
+        fill: '#ffffff'
+      }
+    ).setOrigin(0.5);
+
+    const retry = this.add.text(
+      0, 70,
+      'Presiona R para reiniciar',
+      {
+        fontSize: '18px',
+        fill: '#fca5a5'
+      }
+    ).setOrigin(0.5);
+
+    this.endContainer.add([
+      bg, title, desc, retry
+    ]).setVisible(true);
+  }
+
+  triggerVictory() {
+    this.victory = true;
+
+    this.endContainer.removeAll(true);
+
+    const bg = this.add.rectangle(
+      0, 0, 600, 300, 0x06100b, 0.95
+    ).setStrokeStyle(2, 0x22c55e);
+
+    const title = this.add.text(
+      0, -70,
+      '¡SOBREVIVISTE LOS 7 DÍAS!',
+      {
+        fontSize: '30px',
+        fontStyle: 'bold',
+        fill: '#4ade80'
+      }
+    ).setOrigin(0.5);
+
+    const desc = this.add.text(
+      0, 0,
+      'Has sobrevivido al terror de Pennywise.',
+      {
+        fontSize: '18px',
+        fill: '#ffffff'
+      }
+    ).setOrigin(0.5);
+
+    const retry = this.add.text(
+      0, 70,
+      'Presiona R para jugar otra vez',
+      {
+        fontSize: '18px',
+        fill: '#86efac'
+      }
+    ).setOrigin(0.5);
+
+    this.endContainer.add([
+      bg, title, desc, retry
+    ]).setVisible(true);
+  }
+renderRaycaster(time) {
+
+  const ctx = this.rayCtx;
+  const image = this.rayImage;
+  const data = image.data;
+
+  const lighting = this.getLightingState();
+
+  const width = RAY_W;
+  const height = RAY_H;
+
+  const fov = Math.PI / 3;
+
+  const posX = this.player.x;
+  const posY = this.player.y;
+  const angle = this.player.angle;
+
+  for (let x = 0; x < width; x++) {
+
+    const cameraX = 2 * x / width - 1;
+
+    const rayAngle =
+      angle + Math.atan(cameraX * Math.tan(fov / 2));
+
+    const rayDirX = Math.cos(rayAngle);
+    const rayDirY = Math.sin(rayAngle);
+
+    let mapX = Math.floor(posX);
+    let mapY = Math.floor(posY);
+
+    const deltaDistX = Math.abs(1 / (rayDirX || 0.00001));
+    const deltaDistY = Math.abs(1 / (rayDirY || 0.00001));
+
+    let stepX;
+    let stepY;
+    let sideDistX;
+    let sideDistY;
+
+    if (rayDirX < 0) {
+      stepX = -1;
+      sideDistX = (posX - mapX) * deltaDistX;
+    } else {
+      stepX = 1;
+      sideDistX = (mapX + 1 - posX) * deltaDistX;
+    }
+
+    if (rayDirY < 0) {
+      stepY = -1;
+      sideDistY = (posY - mapY) * deltaDistY;
+    } else {
+      stepY = 1;
+      sideDistY = (mapY + 1 - posY) * deltaDistY;
+    }
+
+    let hit = false;
+    let side = 0;
+    let tile = 1;
+
+    while (!hit) {
+
+      if (sideDistX < sideDistY) {
+        sideDistX += deltaDistX;
+        mapX += stepX;
+        side = 0;
+      } else {
+        sideDistY += deltaDistY;
+        mapY += stepY;
+        side = 1;
+      }
+
+      if (
+        mapX < 0 || mapY < 0 ||
+        mapX >= MAP_SIZE || mapY >= MAP_SIZE
+      ) {
+        hit = true;
+        break;
+      }
+
+      tile = this.map[mapY][mapX];
+
+      if (tile !== 0 && tile !== 7) {
+        hit = true;
+      }
+    }
+
+    let distance;
+
+    if (side === 0) {
+      distance = sideDistX - deltaDistX;
+    } else {
+      distance = sideDistY - deltaDistY;
+    }
+
+    distance = Math.max(0.05, distance);
+
+    this.zBuffer[x] = distance;
+
+    const lineHeight = Math.min(
+      height * 3,
+      Math.floor(height / distance)
+    );
+
+    const drawStart = Math.max(
+      0,
+      Math.floor((height - lineHeight) / 2)
+    );
+
+    const drawEnd = Math.min(
+      height - 1,
+      Math.floor((height + lineHeight) / 2)
+    );
+
+    let baseColor;
+
+    switch (tile) {
+      case 1: baseColor = [105, 95, 90]; break;
+      case 2: baseColor = [75, 85, 100]; break;
+      case 3: baseColor = [105, 85, 65]; break;
+      case 4: baseColor = [95, 80, 75]; break;
+      case 5: baseColor = [65, 65, 70]; break;
+      case 6: baseColor = [125, 65, 55]; break;
+      default: baseColor = [80, 80, 85];
+    }
+
+    let shade =
+      lighting.ambient /
+      (1 + distance * 0.13);
+
+    if (side === 1) shade *= 0.72;
+
+    const r = Math.min(255, baseColor[0] * shade);
+    const g = Math.min(255, baseColor[1] * shade);
+    const b = Math.min(255, baseColor[2] * shade);
+
+    for (let y = 0; y < height; y++) {
+
+      const index = (y * width + x) * 4;
+
+      if (y < drawStart) {
+        data[index] = lighting.tintR * 0.12;
+        data[index + 1] = lighting.tintG * 0.12;
+        data[index + 2] = lighting.tintB * 0.18;
+      } else if (y <= drawEnd) {
+        data[index] = r;
+        data[index + 1] = g;
+        data[index + 2] = b;
+      } else {
+        const floorShade =
+          lighting.ambient *
+          Math.min(1, height / (y - height / 2 + 1));
+
+        data[index] = 35 * floorShade;
+        data[index + 1] = 32 * floorShade;
+        data[index + 2] = 38 * floorShade;
+      }
+
+      data[index + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(image, 0, 0);
+
+  this.viewSprite.setTexture('rayView');
+}
+  renderHud() {
+    this.hudDayText.setText(
+      `DÍA ${this.day} / ${TOTAL_DAYS}`
+    );
+
+    this.hudClockText.setText(
+      this.formatClock()
+    );
+
+    this.hudBannerText.setText(
+      this.statusMessage
+    );
+
+    this.hpLabel.setText(
+      `VIDA ${Math.ceil(this.player.hp)}%`
+    );
+
+    this.stamLabel.setText(
+      `ESTAMINA ${Math.ceil(this.player.stamina)}%`
+    );
+
+    this.bandageLabel.setText(
+      `VENDAJES: ${this.player.bandages}`
+    );
+  }
+
+}
+
+const config = {
+  type: Phaser.AUTO,
+  width: VIEW_W,
+  height: VIEW_H,
+  parent: 'game-container',
+  backgroundColor: '#050507',
+
+  scene: [HorrorGameScene],
+
+  scale: {
+    mode: Phaser.Scale.FIT,
+    autoCenter: Phaser.Scale.CENTER_BOTH
+  }
+};
+
+const game = new Phaser.Game(config);
+
+const overlay = document.getElementById('overlay-prompt');
+const btnPlay = document.getElementById('btn-play');
+
+btnPlay.addEventListener('click', () => {
+  overlay.style.display = 'none';
+
+  const scene = game.scene.getScene('HorrorGameScene');
+

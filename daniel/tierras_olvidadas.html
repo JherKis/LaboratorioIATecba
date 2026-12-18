@@ -1,0 +1,1482 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tierras Olvidadas — El Caballero Desterrado</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #141815; font-family: 'Georgia', serif; color: #f3e8d2;
+    }
+    #game-wrap {
+      position: relative; width: 100vw; height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #1e261f 0%, #0d100e 100%);
+    }
+    #game-container {
+      width: 960px; height: 600px;
+      border: 4px solid #6b5335; border-radius: 6px;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.8);
+      overflow: hidden; position: relative;
+    }
+    .ui-panel {
+      background: rgba(24, 21, 18, 0.9);
+      border: 2px solid #8a6d43;
+      border-radius: 6px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.65);
+      color: #f3e8d2;
+      font-family: 'Courier New', monospace;
+    }
+    #hud {
+      position: fixed; top: 10px; left: 10px; width: 285px; padding: 10px;
+      z-index: 20; display: none; font-size: 12px;
+    }
+    .bar-row { margin-bottom: 5px; }
+    .bar-label { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 2px; font-weight: bold; }
+    .bar-track {
+      width: 100%; height: 11px; background: #2c241c;
+      border: 1px solid #6b5335; border-radius: 3px; overflow: hidden;
+    }
+    .bar-fill { height: 100%; transition: width 0.15s; }
+    #hpFill { background: linear-gradient(90deg, #a82c2c, #df4b4b); }
+    #mpFill { background: linear-gradient(90deg, #2d5fa8, #5ca4e6); }
+    #stFill { background: linear-gradient(90deg, #b5892a, #e5c158); }
+    #statsLine {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px;
+      margin-top: 6px; padding-top: 6px; border-top: 1px dashed #6b5335; font-size: 11px;
+    }
+    #questBox {
+      position: fixed; top: 155px; left: 10px; width: 285px; padding: 9px;
+      z-index: 20; display: none; font-size: 11px;
+    }
+    .q-title { color: #e5c158; font-weight: bold; margin-bottom: 4px; font-size: 12px; }
+    .q-item { margin: 3px 0; line-height: 1.3; }
+    .q-done { color: #7cd47c; text-decoration: line-through; }
+
+    #topRight {
+      position: fixed; top: 10px; right: 10px; z-index: 20;
+      display: none; flex-direction: column; gap: 6px; width: 175px;
+    }
+    button.game-btn {
+      background: #3d3123; color: #f3e8d2; border: 2px solid #8a6d43;
+      border-radius: 5px; padding: 7px 10px; font-family: 'Courier New', monospace;
+      font-size: 12px; font-weight: bold; cursor: pointer;
+      transition: transform 0.08s, background 0.12s;
+    }
+    button.game-btn:hover { background: #54432f; transform: translateY(-1px); }
+    button.game-btn.primary { background: #7a2e2e; border-color: #d9a45b; color: #fff3d6; }
+    button.game-btn.primary:hover { background: #963a3a; }
+
+    #zoneBanner {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      padding: 6px 18px; font-size: 14px; font-weight: bold; letter-spacing: 1px;
+      z-index: 20; display: none; pointer-events: none;
+      background: rgba(20, 17, 14, 0.88); border: 2px solid #b58d52; border-radius: 20px;
+      color: #f3dcab;
+    }
+    #msgLog {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+      padding: 7px 16px; font-size: 12px; z-index: 20; display: none;
+      max-width: 720px; text-align: center;
+    }
+    #controlsHint {
+      position: fixed; bottom: 12px; right: 12px; padding: 7px 10px;
+      font-size: 10px; z-index: 20; display: none; line-height: 1.4;
+    }
+
+    /* Modales */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(8, 10, 8, 0.72);
+      z-index: 40; display: none; align-items: center; justify-content: center;
+    }
+    .modal-card {
+      width: 560px; max-width: 92vw; max-height: 86vh; overflow-y: auto;
+      padding: 18px; position: relative;
+    }
+    .modal-card h2 { margin: 0 0 10px; color: #e5c158; font-size: 18px; border-bottom: 1px solid #6b5335; padding-bottom: 6px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .inv-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 7px 9px; background: rgba(45, 37, 29, 0.85);
+      border: 1px solid #6b5335; border-radius: 4px; font-size: 12px;
+    }
+
+    /* Mapa Viejo */
+    .parchment {
+      background: #e6d2a2; color: #3d2a16; border: 4px solid #7d5b34;
+      border-radius: 6px; padding: 14px; position: relative;
+      box-shadow: inset 0 0 32px rgba(125, 91, 52, 0.45);
+      width: 780px;
+    }
+    .parchment h2 { color: #4f2f13; border-bottom-color: #9c794a; }
+    #mapSvg { width: 100%; height: 390px; display: block; border: 2px solid #9c794a; border-radius: 4px; background: #eddcb3; }
+
+    /* Pantalla de Inicio */
+    #titleScreen {
+      position: fixed; inset: 0; z-index: 50;
+      background: radial-gradient(circle at 50% 35%, #273328 0%, #101411 78%);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .title-box {
+      width: 680px; max-width: 92vw; padding: 28px; text-align: center;
+      background: rgba(24, 20, 16, 0.94); border: 3px solid #a8824c; border-radius: 10px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.85);
+    }
+    .title-box h1 {
+      margin: 0 0 6px; font-size: 38px; color: #e9c983;
+      text-shadow: 0 3px 8px #000; letter-spacing: 2px;
+    }
+    .title-sub { color: #9ec29d; font-size: 13px; letter-spacing: 2px; margin-bottom: 16px; font-family: 'Courier New', monospace; }
+    .story-p {
+      font-size: 15px; line-height: 1.6; color: #e5d8bf;
+      background: rgba(44, 35, 25, 0.65); padding: 14px 18px;
+      border-left: 4px solid #a8824c; border-radius: 4px; text-align: left; margin-bottom: 18px;
+    }
+  </style>
+</head>
+<body>
+<div id="game-wrap">
+  <div id="game-container"></div>
+</div>
+
+<!-- Pantalla de Inicio -->
+<div id="titleScreen">
+  <div class="title-box">
+    <h1>⚔️ TIERRAS OLVIDADAS ⚔️</h1>
+    <div class="title-sub">CRÓNICAS DEL CABALLERO DESTERRADO</div>
+    <div class="story-p">
+      Fuiste un caballero de armadura plateada desterrado injustamente de tu reino.
+      Tras vagar por bosques antiguos repletos de lobos, esqueletos y monstruos oscuros,
+      llegaste a una <b>aldea casi abandonada</b>.<br><br>
+      Empuña tu espada, domina hechizos arcanos, recolecta hierbas curativas para el
+      <b>Herborista Lucio</b>, mejora tus armas y libera los senderos de las Tierras Olvidadas.
+    </div>
+    <div style="font-family:'Courier New',monospace; font-size:12px; color:#c8bca6; margin-bottom:18px;">
+      <b>Mover:</b> Flechas / WASD &nbsp;|&nbsp; <b>Correr:</b> Shift &nbsp;|&nbsp; <b>Saltar:</b> Espacio &nbsp;|&nbsp; <b>Agacharse:</b> C<br>
+      <b>Espada:</b> J / Clic &nbsp;|&nbsp; <b>Hechizo:</b> K &nbsp;|&nbsp; <b>Curarse:</b> H &nbsp;|&nbsp; <b>Interactuar:</b> E
+    </div>
+    <button class="game-btn primary" style="font-size:16px; padding:12px 32px;" onclick="startGame()">
+      ⚔️ INICIAR AVENTURA
+    </button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="ui-panel">
+  <div class="bar-row">
+    <div class="bar-label"><span>❤️ Vida</span><span id="hpTxt">100/100</span></div>
+    <div class="bar-track"><div id="hpFill" class="bar-fill" style="width:100%"></div></div>
+  </div>
+  <div class="bar-row">
+    <div class="bar-label"><span>✨ Maná (Hechizos)</span><span id="mpTxt">60/60</span></div>
+    <div class="bar-track"><div id="mpFill" class="bar-fill" style="width:100%"></div></div>
+  </div>
+  <div class="bar-row">
+    <div class="bar-label"><span>⚡ Estamina (Correr)</span><span id="stTxt">100/100</span></div>
+    <div class="bar-track"><div id="stFill" class="bar-fill" style="width:100%"></div></div>
+  </div>
+  <div id="statsLine">
+    <span>🪙 <b id="coinsTxt">40</b></span>
+    <span>⚔️ Espada Nv.<b id="swordLvTxt">1</b></span>
+    <span>🌿 Hierbas: <b id="herbsTxt">2</b></span>
+  </div>
+</div>
+
+<div id="questBox" class="ui-panel">
+  <div class="q-title">📜 MISIONES</div>
+  <div id="qMain" class="q-item">• Principal: Derrota al Señor Espectro en la Guarida Oscura (0/1)</div>
+  <div id="qLucio" class="q-item">• Secundaria (Lucio): Consigue hierbas en el bosque (0/5)</div>
+  <div id="qWolves" class="q-item">• Defensa: Derrota enemigos del bosque (0/6)</div>
+</div>
+
+<div id="topRight">
+  <button class="game-btn" onclick="openOldMap()">🗺️ Mapa Viejo [M]</button>
+  <button class="game-btn" onclick="openInventory()">🎒 Inventario [I]</button>
+  <button class="game-btn" onclick="openShopModal()">⚒️ Forja / Comercio</button>
+  <button id="muteBtn" class="game-btn" onclick="toggleAudio()">🔊 Sonido: ON</button>
+</div>
+
+<div id="zoneBanner">ALDEA DEL REFUGIO</div>
+<div id="msgLog" class="ui-panel">Explora el sendero, habla con los aldeanos [E] y combate monstruos.</div>
+<div id="controlsHint" class="ui-panel">
+  [WASD/Flechas] Mover | [Shift] Correr | [Espacio] Saltar | [C] Agachar<br>
+  [J/Clic] Espada | [K] Hechizo | [H] Curarse | [E] Hablar/Recoger
+</div>
+
+<!-- Modal Mapa Viejo -->
+<div id="mapModal" class="modal-backdrop">
+  <div class="modal-card parchment">
+    <h2>🗺️ MAPA VIEJO DE LAS TIERRAS OLVIDADAS</h2>
+    <p style="font-size:12px; margin:0 0 8px;">Explora los senderos del reino: 3 aldeas, bosques, río, pantano, templo antiguo y la Guarida Oscura.</p>
+    <svg id="mapSvg" viewBox="0 0 680 390"></svg>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; font-size:11px;">
+      <span>🏠 Aldea &nbsp;|&nbsp; 🌲 Bosque &nbsp;|&nbsp; 🌊 Río/Pantano &nbsp;|&nbsp; 🏛️ Templo &nbsp;|&nbsp; ☠️ Guarida</span>
+      <button class="game-btn" onclick="closeModals()">Cerrar [Esc]</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Inventario -->
+<div id="invModal" class="modal-backdrop">
+  <div class="modal-card ui-panel">
+    <h2>🎒 INVENTARIO DEL CABALLERO</h2>
+    <div id="invContent"></div>
+    <div style="text-align:right; margin-top:12px;">
+      <button class="game-btn" onclick="closeModals()">Cerrar [Esc]</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Comercio / Herrería / Venta de Materiales -->
+<div id="shopModal" class="modal-backdrop">
+  <div class="modal-card ui-panel">
+    <h2>⚒️ HERRERÍA, AMULETOS Y VENTA DE MATERIALES</h2>
+    <div style="font-size:12px; margin-bottom:10px; color:#e5c158;">
+      Monedas disponibles: <b id="shopCoins">0</b> 🪙 &nbsp;|&nbsp; Espada actual: <b>Nv.<span id="shopSwordLv">1</span></b>
+    </div>
+    <div id="shopContent"></div>
+    <div style="text-align:right; margin-top:12px;">
+      <button class="game-btn" onclick="closeModals()">Cerrar [Esc]</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Diálogo -->
+<div id="dialogModal" class="modal-backdrop">
+  <div class="modal-card ui-panel">
+    <h2 id="dialogSpeaker">Aldeano</h2>
+    <p id="dialogBody" style="font-size:13px; line-height:1.55; margin:10px 0 14px;"></p>
+    <div id="dialogActions" style="display:flex; gap:8px; justify-content:flex-end;"></div>
+  </div>
+</div>
+
+<script>
+// ===================== AUDIO PROCEDURAL (SONIDOS DE ANIMALES Y COMBATE) =====================
+const SoundFX = {
+  ctx: null,
+  muted: false,
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+  },
+  tone(freq, dur, type = 'sine', vol = 0.08, slideTo = null) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + dur);
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur);
+  },
+  sword() { this.tone(420, 0.11, 'sawtooth', 0.07, 130); },
+  spell() { this.tone(540, 0.22, 'triangle', 0.08, 920); },
+  heal() { this.tone(440, 0.14, 'sine', 0.07, 660); setTimeout(() => this.tone(660, 0.18, 'sine', 0.07, 880), 90); },
+  hit() { this.tone(160, 0.12, 'square', 0.08, 65); },
+  coin() { this.tone(880, 0.08, 'sine', 0.06, 1320); },
+  upgrade() { this.tone(520, 0.12, 'triangle', 0.09, 780); setTimeout(() => this.tone(780, 0.2, 'triangle', 0.09, 1040), 110); },
+  wolfHowl() { this.tone(260, 0.55, 'triangle', 0.045, 390); setTimeout(() => this.tone(390, 0.65, 'triangle', 0.04, 210), 480); },
+  owlHoot() { this.tone(340, 0.22, 'sine', 0.035, 300); setTimeout(() => this.tone(320, 0.35, 'sine', 0.035, 250), 280); },
+  birdChirp() { this.tone(1250, 0.08, 'sine', 0.025, 1650); setTimeout(() => this.tone(1400, 0.09, 'sine', 0.025, 1100), 110); }
+};
+
+function toggleAudio() {
+  SoundFX.muted = !SoundFX.muted;
+  document.getElementById('muteBtn').textContent = SoundFX.muted ? '🔇 Sonido: OFF' : '🔊 Sonido: ON';
+}
+
+// ===================== ESTADO GLOBAL DEL JUGADOR =====================
+const WORLD_W = 1600;
+const WORLD_H = 1050;
+
+const ZONES = {
+  aldea_refugio: {
+    name: 'ALDEA DEL REFUGIO',
+    type: 'village',
+    icon: '🏠',
+    x: 95, y: 205,
+    exits: [
+      { dir: 'east', x: 1550, y: 525, target: 'bosque_sendero', tx: 130, ty: 525, label: '→ Sendero del Bosque' },
+      { dir: 'north', x: 800, y: 50, target: 'bosque_norte', tx: 800, ty: 920, label: '↑ Arboleda Silvestre' },
+      { dir: 'south', x: 800, y: 1000, target: 'puente_rio', tx: 800, ty: 130, label: '↓ Puente del Río' }
+    ]
+  },
+  bosque_sendero: {
+    name: 'BOSQUE ANTIGUO — SENDERO PRINCIPAL',
+    type: 'forest',
+    icon: '🌲',
+    x: 265, y: 205,
+    exits: [
+      { dir: 'west', x: 50, y: 525, target: 'aldea_refugio', tx: 1470, ty: 525, label: '← Aldea del Refugio' },
+      { dir: 'north', x: 800, y: 50, target: 'cruce_caminos', tx: 800, ty: 920, label: '↑ Cruce de Caminos' },
+      { dir: 'south', x: 800, y: 1000, target: 'pantano_brumoso', tx: 800, ty: 130, label: '↓ Pantano Brumoso' },
+      { dir: 'east', x: 1550, y: 525, target: 'guarida_oscura', tx: 130, ty: 525, label: '→ Guarida Oscura' }
+    ]
+  },
+  bosque_norte: {
+    name: 'ARBOLEDA SILVESTRE (CAMINO ALTERNATIVO)',
+    type: 'forest',
+    icon: '🌲',
+    x: 165, y: 85,
+    exits: [
+      { dir: 'south', x: 800, y: 1000, target: 'aldea_refugio', tx: 800, ty: 130, label: '↓ Aldea del Refugio' },
+      { dir: 'east', x: 1550, y: 525, target: 'cruce_caminos', tx: 130, ty: 525, label: '→ Cruce de Caminos' }
+    ]
+  },
+  cruce_caminos: {
+    name: 'CRUCE DE SENDEROS',
+    type: 'forest',
+    icon: '🌲',
+    x: 335, y: 100,
+    exits: [
+      { dir: 'south', x: 800, y: 1000, target: 'bosque_sendero', tx: 800, ty: 130, label: '↓ Sendero Principal' },
+      { dir: 'west', x: 50, y: 525, target: 'bosque_norte', tx: 1470, ty: 525, label: '← Arboleda Silvestre' },
+      { dir: 'north', x: 800, y: 50, target: 'aldea_norte', tx: 800, ty: 920, label: '↑ Aldea del Norte' },
+      { dir: 'east', x: 1550, y: 525, target: 'templo_antiguo', tx: 130, ty: 525, label: '→ Templo Olvidado' }
+    ]
+  },
+  aldea_norte: {
+    name: 'ALDEA DEL NORTE',
+    type: 'village',
+    icon: '🏠',
+    x: 475, y: 55,
+    exits: [
+      { dir: 'south', x: 800, y: 1000, target: 'cruce_caminos', tx: 800, ty: 130, label: '↓ Cruce de Caminos' }
+    ]
+  },
+  puente_rio: {
+    name: 'PUENTE DEL RÍO PLATEADO',
+    type: 'river',
+    icon: '🌊',
+    x: 135, y: 315,
+    exits: [
+      { dir: 'north', x: 800, y: 50, target: 'aldea_refugio', tx: 800, ty: 920, label: '↑ Aldea del Refugio' },
+      { dir: 'east', x: 1550, y: 525, target: 'aldea_sur', tx: 130, ty: 525, label: '→ Aldea del Sur' }
+    ]
+  },
+  aldea_sur: {
+    name: 'ALDEA DEL SUR — VILLA DEL LAGO',
+    type: 'village',
+    icon: '🏠',
+    x: 310, y: 335,
+    exits: [
+      { dir: 'west', x: 50, y: 525, target: 'puente_rio', tx: 1470, ty: 525, label: '← Puente del Río' },
+      { dir: 'north', x: 800, y: 50, target: 'pantano_brumoso', tx: 800, ty: 920, label: '↑ Pantano Brumoso' }
+    ]
+  },
+  pantano_brumoso: {
+    name: 'PANTANO BRUMOSO',
+    type: 'swamp',
+    icon: '🌊',
+    x: 445, y: 300,
+    exits: [
+      { dir: 'north', x: 800, y: 50, target: 'bosque_sendero', tx: 800, ty: 920, label: '↑ Sendero Principal' },
+      { dir: 'south', x: 800, y: 1000, target: 'aldea_sur', tx: 800, ty: 130, label: '↓ Aldea del Sur' },
+      { dir: 'east', x: 1550, y: 525, target: 'guarida_oscura', tx: 130, ty: 525, label: '→ Guarida Oscura' }
+    ]
+  },
+  templo_antiguo: {
+    name: 'TEMPLO OLVIDADO',
+    type: 'ruins',
+    icon: '🏛️',
+    x: 545, y: 120,
+    exits: [
+      { dir: 'west', x: 50, y: 525, target: 'cruce_caminos', tx: 1470, ty: 525, label: '← Cruce de Caminos' },
+      { dir: 'south', x: 800, y: 1000, target: 'guarida_oscura', tx: 800, ty: 130, label: '↓ Guarida Oscura' }
+    ]
+  },
+  guarida_oscura: {
+    name: 'RUINAS DE LA GUARIDA OSCURA',
+    type: 'ruins',
+    icon: '☠️',
+    x: 585, y: 245,
+    exits: [
+      { dir: 'west', x: 50, y: 525, target: 'bosque_sendero', tx: 1470, ty: 525, label: '← Volver al Sendero' },
+      { dir: 'north', x: 800, y: 50, target: 'templo_antiguo', tx: 800, ty: 920, label: '↑ Templo Olvidado' }
+    ]
+  }
+};
+
+const state = {
+  started: false,
+  zone: 'aldea_refugio',
+  hp: 100,
+  maxHp: 100,
+  mp: 60,
+  maxMp: 60,
+  stamina: 100,
+  coins: 40,
+  swordLevel: 1,
+  baseDamage: 18,
+  inv: {
+    herbs: 2,
+    pelts: 0,
+    bones: 0,
+    essence: 0,
+    lifeAmulets: 0,
+    atkAmulets: 0
+  },
+  equipped: {
+    lifeAmulet: false,
+    atkAmulet: false
+  },
+  quests: {
+    lucioAccepted: false,
+    lucioDone: false,
+    herbsCollected: 0,
+    enemiesDefeated: 0,
+    bossDefeated: false
+  }
+};
+
+function getEffectiveMaxHp() {
+  return 100 + (state.equipped.lifeAmulet ? 35 : 0);
+}
+function getEffectiveDamage() {
+  return state.baseDamage + (state.swordLevel - 1) * 8 + (state.equipped.atkAmulet ? 10 : 0);
+}
+
+// ===================== GENERADOR DE TEXTURAS PIXEL ART =====================
+function generateGameTextures(scene) {
+  if (scene.textures.exists('knight_sheet')) return;
+
+  // 1. Caballero de armadura plateada con espada (4x4 de 48x48 => 192x192)
+  // Cols: 0=down, 1=up, 2=left, 3=right; Rows: 0=idle, 1=walk1, 2=walk2, 3=action/attack
+  const kCanvas = document.createElement('canvas');
+  kCanvas.width = 192; kCanvas.height = 192;
+  const kctx = kCanvas.getContext('2d');
+  const kr = (fx, fy, x, y, w, h, c) => { kctx.fillStyle = c; kctx.fillRect(fx + x, fy + y, w, h); };
+
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) {
+      const fx = col * 48, fy = row * 48;
+      const step = row === 1 ? -1 : (row === 2 ? 1 : 0);
+      const bob = row === 1 || row === 2 ? -1 : 0;
+
+      // Capa roja de caballero desterrado
+      if (col === 1) {
+        kr(fx, fy, 16, 17 + bob, 16, 17, '#7d2830');
+        kr(fx, fy, 18, 19 + bob, 12, 13, '#9e3a42');
+      } else if (col === 2) {
+        kr(fx, fy, 26, 18 + bob, 7, 15, '#7d2830');
+      } else if (col === 3) {
+        kr(fx, fy, 15, 18 + bob, 7, 15, '#7d2830');
+      } else {
+        kr(fx, fy, 15, 18 + bob, 18, 15, '#692128');
+      }
+
+      // Piernas / grebas plateadas
+      kr(fx, fy, 18, 33 + Math.max(0, step), 5, 9, '#5e6b7d');
+      kr(fx, fy, 25, 33 + Math.max(0, -step), 5, 9, '#5e6b7d');
+      kr(fx, fy, 17, 40 + Math.max(0, step), 6, 3, '#3b424d');
+      kr(fx, fy, 25, 40 + Math.max(0, -step), 6, 3, '#3b424d');
+
+      // Peto plateado
+      kr(fx, fy, 16, 19 + bob, 16, 15, '#7f90a6');
+      kr(fx, fy, 17, 20 + bob, 14, 12, '#bcc9db');
+      kr(fx, fy, 19, 21 + bob, 10, 5, '#dde7f2');
+      kr(fx, fy, 16, 29 + bob, 16, 3, '#5c4228'); // Cinturón
+      kr(fx, fy, 22, 29 + bob, 4, 3, '#e5c158'); // Hebilla
+
+      // Hombreras
+      kr(fx, fy, 13, 18 + bob, 5, 6, '#9cb0c7');
+      kr(fx, fy, 30, 18 + bob, 5, 6, '#9cb0c7');
+
+      // Yelmo plateado y penacho
+      kr(fx, fy, 17, 6 + bob, 14, 13, '#8394ab');
+      kr(fx, fy, 18, 7 + bob, 12, 11, '#cdd9e8');
+      kr(fx, fy, 21, 3 + bob, 6, 4, '#b84049'); // Penacho
+      if (col === 0) {
+        kr(fx, fy, 19, 12 + bob, 10, 3, '#252c36'); // Visor
+        kr(fx, fy, 21, 13 + bob, 2, 1, '#9de3ff');
+        kr(fx, fy, 25, 13 + bob, 2, 1, '#9de3ff');
+      } else if (col === 2) {
+        kr(fx, fy, 17, 12 + bob, 6, 3, '#252c36');
+        kr(fx, fy, 18, 13 + bob, 2, 1, '#9de3ff');
+      } else if (col === 3) {
+        kr(fx, fy, 25, 12 + bob, 6, 3, '#252c36');
+        kr(fx, fy, 28, 13 + bob, 2, 1, '#9de3ff');
+      }
+
+      // Espada plateada
+      const atk = row === 3;
+      if (col === 0) {
+        kr(fx, fy, 33, atk ? 26 : 14 + bob, 3, atk ? 15 : 14, '#e6eef7');
+        kr(fx, fy, 31, atk ? 25 : 26 + bob, 7, 2, '#d4af4a');
+      } else if (col === 1) {
+        kr(fx, fy, 32, atk ? 6 : 13 + bob, 3, 13, '#e6eef7');
+      } else if (col === 2) {
+        kr(fx, fy, atk ? 3 : 10, 23 + bob, atk ? 15 : 10, 3, '#e6eef7');
+        kr(fx, fy, 14, 21 + bob, 2, 7, '#d4af4a');
+      } else if (col === 3) {
+        kr(fx, fy, 31, 23 + bob, atk ? 15 : 10, 3, '#e6eef7');
+        kr(fx, fy, 32, 21 + bob, 2, 7, '#d4af4a');
+      }
+    }
+  }
+  scene.textures.addSpriteSheet('knight_sheet', kCanvas, { frameWidth: 48, frameHeight: 48 });
+
+  // 2. Helper para sprites sencillos 32x32
+  const makeTex = (key, w, h, fn) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    fn((x, y, rw, rh, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, rw, rh); });
+    scene.textures.addImage(key, c);
+  };
+
+  // Lobo salvaje
+  makeTex('enemy_wolf', 36, 32, (r) => {
+    r(6, 14, 22, 10, '#5a6069');
+    r(8, 15, 18, 7, '#79818c');
+    r(22, 9, 10, 9, '#6a717a'); // Cabeza
+    r(23, 5, 3, 4, '#474c54'); r(28, 5, 3, 4, '#474c54'); // Orejas
+    r(29, 12, 3, 2, '#ffbf47'); // Ojo
+    r(2, 12, 5, 4, '#474c54'); // Cola
+    r(8, 24, 4, 6, '#474c54'); r(22, 24, 4, 6, '#474c54');
+  });
+
+  // Esqueleto
+  makeTex('enemy_skeleton', 32, 36, (r) => {
+    r(10, 4, 12, 11, '#e6e0d4');
+    r(12, 8, 3, 3, '#26211c'); r(17, 8, 3, 3, '#26211c');
+    r(11, 16, 10, 10, '#cfc8ba');
+    r(13, 18, 6, 2, '#3d362f'); r(13, 22, 6, 2, '#3d362f');
+    r(11, 26, 3, 8, '#dfd8ca'); r(18, 26, 3, 8, '#dfd8ca');
+    r(23, 14, 3, 14, '#9ea7b3'); // Espada oxidada
+  });
+
+  // Monstruo con poderes (Espectro / Boss)
+  makeTex('enemy_monster', 40, 44, (r) => {
+    r(8, 12, 24, 24, '#3a224d');
+    r(10, 14, 20, 20, '#583375');
+    r(9, 4, 5, 9, '#241433'); r(26, 4, 5, 9, '#241433'); // Cuernos
+    r(14, 18, 4, 4, '#ff5992'); r(22, 18, 4, 4, '#ff5992'); // Ojos mágicos
+    r(16, 26, 8, 6, '#9c5ee8'); // Núcleo arcano
+    r(10, 36, 5, 6, '#2e1a3d'); r(18, 36, 5, 6, '#2e1a3d'); r(26, 36, 5, 6, '#2e1a3d');
+  });
+
+  // Aldeanos (Lucio, Herrero, Aldeano)
+  const makeVillager = (key, tunic, hat) => makeTex(key, 32, 38, (r) => {
+    r(10, 16, 12, 13, tunic);
+    r(11, 6, 10, 10, '#e8c4a2');
+    r(9, 3, 14, 5, hat);
+    r(13, 10, 2, 2, '#2d231b'); r(17, 10, 2, 2, '#2d231b');
+    r(11, 29, 4, 7, '#4a3625'); r(17, 29, 4, 7, '#4a3625');
+  });
+  makeVillager('npc_lucio', '#4b8255', '#2f5937');
+  makeVillager('npc_smith', '#734d38', '#423d3a');
+  makeVillager('npc_villager', '#58708c', '#8c6945');
+
+  // Árbol antiguo grande
+  makeTex('prop_ancient_tree', 84, 104, (r) => {
+    r(30, 58, 24, 42, '#4f3521');
+    r(34, 62, 10, 34, '#69472d');
+    r(10, 26, 64, 42, '#1e4226');
+    r(16, 12, 52, 42, '#2b5e35');
+    r(24, 6, 36, 26, '#3d7d47');
+    r(28, 10, 24, 12, '#53995b');
+  });
+
+  // Casa de aldea
+  makeTex('prop_house', 110, 92, (r) => {
+    r(10, 36, 90, 52, '#a3896b');
+    r(14, 40, 82, 44, '#c7b093');
+    r(4, 18, 102, 22, '#6b382e');
+    r(14, 6, 82, 14, '#85463a');
+    r(46, 56, 18, 32, '#543521'); // Puerta
+    r(22, 52, 16, 16, '#8fb8c9'); // Ventana
+    r(72, 52, 16, 16, '#8fb8c9');
+  });
+
+  // Obstáculos (Roca musgosa y tronco caído)
+  makeTex('prop_rock', 40, 32, (r) => {
+    r(4, 10, 32, 18, '#555d59');
+    r(8, 6, 24, 14, '#727c77');
+    r(10, 6, 12, 5, '#4c7a49'); // Musgo
+  });
+  makeTex('prop_log', 56, 26, (r) => {
+    r(4, 6, 48, 16, '#5c3c24');
+    r(6, 8, 44, 6, '#7a5233');
+    r(4, 10, 6, 8, '#a67b52');
+  });
+
+  // Hierba curativa, moneda, amuleto, hoguera
+  makeTex('item_herb', 22, 22, (r) => {
+    r(9, 12, 4, 8, '#3d7a47');
+    r(4, 8, 6, 6, '#62c46c'); r(12, 8, 6, 6, '#62c46c');
+    r(8, 4, 6, 6, '#8ce895');
+  });
+  makeTex('item_coin', 16, 16, (r) => {
+    r(3, 2, 10, 12, '#c9932c'); r(5, 4, 6, 8, '#ffe073');
+  });
+  makeTex('item_amulet', 20, 20, (r) => {
+    r(7, 2, 6, 4, '#d4af4a');
+    r(5, 6, 10, 11, '#d94862'); r(7, 8, 6, 7, '#ff8ca1');
+  });
+  makeTex('prop_campfire', 34, 34, (r) => {
+    r(6, 22, 22, 8, '#5c3c24');
+    r(10, 10, 14, 14, '#e86a27'); r(13, 6, 8, 12, '#ffd059');
+  });
+}
+
+// ===================== ESCENA PRINCIPAL PHASER =====================
+class TierrasScene extends Phaser.Scene {
+  constructor() { super('TierrasScene'); }
+
+  init(data) {
+    this.zoneId = (data && data.target) || state.zone || 'aldea_refugio';
+    this.spawnX = (data && data.x) || 800;
+    this.spawnY = (data && data.y) || 540;
+    state.zone = this.zoneId;
+  }
+
+  create() {
+    generateGameTextures(this);
+    this.createAnimations();
+    this.physics.world.setBounds(0, 0, WORLD_W, WORLD_H);
+    this.cameras.main.setBounds(0, 0, WORLD_W, WORLD_H);
+
+    this.solids = this.physics.add.staticGroup();
+    this.lowObstacles = this.physics.add.staticGroup();
+    this.enemies = this.physics.add.group();
+    this.enemyProjectiles = this.physics.add.group();
+    this.playerSpells = this.physics.add.group();
+    this.pickups = [];
+    this.interactables = [];
+
+    this.facing = 'down';
+    this.jumpOffset = 0;
+    this.jumpVel = 0;
+    this.attackCooldown = 0;
+    this.spellCooldown = 0;
+    this.healAnimTimer = 0;
+    this.invulnTimer = 0;
+    this.ambientTimer = 2.5;
+
+    this.buildZone(this.zoneId);
+
+    // Jugador
+    this.shadow = this.add.ellipse(this.spawnX, this.spawnY - 2, 26, 9, 0x000000, 0.45).setDepth(18);
+    this.player = this.physics.add.sprite(this.spawnX, this.spawnY, 'knight_sheet', 0)
+      .setOrigin(0.5, 1).setScale(1.25).setDepth(20);
+    this.player.setCollideWorldBounds(true);
+    this.player.body.setSize(22, 16).setOffset(13, 30);
+    this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
+
+    this.physics.add.collider(this.player, this.solids);
+    this.physics.add.collider(this.player, this.lowObstacles, null, () => this.jumpOffset >= -8, this);
+    this.physics.add.collider(this.enemies, this.solids);
+    this.physics.add.collider(this.enemies, this.lowObstacles);
+
+    this.physics.add.overlap(this.playerSpells, this.enemies, (spell, enemy) => {
+      if (!spell.active || !enemy.active) return;
+      spell.destroy();
+      this.damageEnemy(enemy, Math.round(getEffectiveDamage() * 1.25));
+    });
+
+    this.physics.add.overlap(this.enemyProjectiles, this.player, (proj) => {
+      if (!proj.active) return;
+      proj.destroy();
+      this.damagePlayer(12);
+    });
+
+    this.keys = this.input.keyboard.addKeys({
+      up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT',
+      w: 'W', s: 'S', a: 'A', d: 'D',
+      run: 'SHIFT', jump: 'SPACE', crouch: 'C',
+      attack: 'J', spell: 'K', heal: 'H', interact: 'E',
+      map: 'M', inv: 'I'
+    });
+
+    this.input.on('pointerdown', (ptr) => {
+      if (!state.started || isAnyModalOpen()) return;
+      if (ptr.leftButtonDown()) this.performSwordAttack();
+    });
+
+    const z = ZONES[this.zoneId];
+    const banner = document.getElementById('zoneBanner');
+    banner.textContent = z.name;
+    banner.style.display = 'block';
+    updateHUD();
+  }
+
+  createAnimations() {
+    const dirs = [
+      ['k_down', [0, 4, 8, 0]],
+      ['k_up', [1, 5, 9, 1]],
+      ['k_left', [2, 6, 10, 2]],
+      ['k_right', [3, 7, 11, 3]]
+    ];
+    dirs.forEach(([k, frames]) => {
+      if (!this.anims.exists(k)) {
+        this.anims.create({
+          key: k,
+          frames: this.anims.generateFrameNumbers('knight_sheet', { frames }),
+          frameRate: 9,
+          repeat: -1
+        });
+      }
+    });
+  }
+
+  addSolid(x, y, tex, scale = 1, bw = null, bh = null, low = false) {
+    const sp = this.add.image(x, y, tex).setScale(scale).setDepth(10);
+    const box = this.add.rectangle(x, y + sp.displayHeight * 0.22, bw || sp.displayWidth * 0.72, bh || sp.displayHeight * 0.35, 0, 0);
+    this.physics.add.existing(box, true);
+    if (low) this.lowObstacles.add(box);
+    else this.solids.add(box);
+    return sp;
+  }
+
+  addNPC(x, y, tex, name, onTalk) {
+    this.add.image(x, y, tex).setScale(1.25).setDepth(14);
+    const box = this.add.rectangle(x, y + 10, 26, 16, 0, 0);
+    this.physics.add.existing(box, true);
+    this.solids.add(box);
+    this.add.text(x, y - 30, name + ' [E]', {
+      fontFamily: 'Courier New', fontSize: '11px', fontStyle: 'bold',
+      color: '#ffe6a8', backgroundColor: 'rgba(20,17,14,0.85)', padding: { x: 5, y: 2 }
+    }).setOrigin(0.5).setDepth(16);
+    this.interactables.push({ x, y, r: 58, action: onTalk });
+  }
+
+  spawnHerb(x, y) {
+    const sp = this.add.image(x, y, 'item_herb').setScale(1.3).setDepth(8);
+    this.tweens.add({ targets: sp, y: y - 4, duration: 850, yoyo: true, repeat: -1 });
+    this.pickups.push({
+      x, y, sprite: sp,
+      onCollect: () => {
+        state.inv.herbs += 1;
+        state.quests.herbsCollected += 1;
+        SoundFX.coin();
+        setLog('🌿 Recogiste 1 Hierba Curativa en el bosque.');
+        updateHUD();
+      }
+    });
+  }
+
+  spawnEnemy(x, y, type, isBoss = false) {
+    const cfg = {
+      wolf: { tex: 'enemy_wolf', hp: 38, speed: 122, dmg: 10, range: 230, scale: 1.25 },
+      skeleton: { tex: 'enemy_skeleton', hp: 55, speed: 82, dmg: 14, range: 220, scale: 1.25 },
+      monster: { tex: 'enemy_monster', hp: isBoss ? 190 : 80, speed: isBoss ? 72 : 68, dmg: isBoss ? 22 : 16, range: 320, scale: isBoss ? 1.65 : 1.2 }
+    }[type];
+    const en = this.enemies.create(x, y, cfg.tex).setScale(cfg.scale).setDepth(15);
+    en.eType = type;
+    en.isBoss = isBoss;
+    en.hp = cfg.hp;
+    en.maxHp = cfg.hp;
+    en.speed = cfg.speed;
+    en.dmg = cfg.dmg;
+    en.aggroRange = cfg.range;
+    en.hitCd = 0;
+    en.castCd = Phaser.Math.FloatBetween(1.2, 2.5);
+    en.hpBar = this.add.rectangle(x, y - 26 * cfg.scale, 34, 4, 0xd94545).setDepth(17);
+    if (isBoss) {
+      en.bossLabel = this.add.text(x, y - 48, '☠️ SEÑOR ESPECTRO', {
+        fontFamily: 'Courier New', fontSize: '11px', fontStyle: 'bold', color: '#ff8cb8', backgroundColor: '#1a1024'
+      }).setOrigin(0.5).setDepth(17);
+    }
+  }
+
+  buildZone(id) {
+    const z = ZONES[id];
+    const bgColor = z.type === 'village' ? '#2c3d29'
+      : (z.type === 'ruins' ? '#231c29' : (z.type === 'swamp' ? '#1c2b26' : (z.type === 'river' ? '#22382c' : '#1b2e1e')));
+    this.cameras.main.setBackgroundColor(bgColor);
+
+    // Suelo grande 1600x1050 y senderos
+    const floor = this.add.graphics().setDepth(1);
+    const grassCol = z.type === 'ruins' ? 0x2a2430 : (z.type === 'swamp' ? 0x22362a : 0x284027);
+    const pathCol = z.type === 'ruins' ? 0x453b4d : (z.type === 'swamp' ? 0x524c38 : 0x735b3d);
+    floor.fillStyle(grassCol, 1);
+    floor.fillRect(0, 0, WORLD_W, WORLD_H);
+
+    // Sendero principal horizontal y vertical según salidas
+    floor.fillStyle(pathCol, 0.9);
+    if (z.exits.some(e => e.dir === 'east' || e.dir === 'west')) {
+      floor.fillRect(40, 480, WORLD_W - 80, 90);
+    }
+    if (z.exits.some(e => e.dir === 'north' || e.dir === 'south')) {
+      floor.fillRect(755, 40, 90, WORLD_H - 80);
+    }
+    floor.fillCircle(800, 525, 110);
+
+    // Detalles de hierba y piedritas en todo el mapa grande
+    floor.fillStyle(z.type === 'ruins' ? 0x564b61 : 0x8a704d, 0.5);
+    for (let i = 0; i < 95; i++) {
+      floor.fillRect(Phaser.Math.Between(60, WORLD_W - 60), Phaser.Math.Between(60, WORLD_H - 60), 10, 6);
+    }
+
+    // Puertas/Senderos de salida
+    z.exits.forEach((ex) => {
+      this.add.circle(ex.x, ex.y, 28, 0xe5c158, 0.25).setStrokeStyle(2, 0xe5c158).setDepth(5);
+      this.add.text(ex.x, ex.y - 36, ex.label, {
+        fontFamily: 'Courier New', fontSize: '12px', fontStyle: 'bold',
+        color: '#ffe6a8', backgroundColor: 'rgba(20,17,14,0.88)', padding: { x: 6, y: 3 }
+      }).setOrigin(0.5).setDepth(18);
+    });
+
+    if (id === 'aldea_refugio') {
+      this.addSolid(320, 250, 'prop_house', 1.35);
+      this.addSolid(1260, 250, 'prop_house', 1.35);
+      this.addSolid(320, 810, 'prop_house', 1.3);
+      this.addSolid(1260, 810, 'prop_house', 1.3);
+      this.addSolid(800, 525, 'prop_campfire', 1.35);
+      [[130, 120], [1470, 120], [130, 930], [1470, 930], [560, 140], [1040, 140]].forEach(([tx, ty]) => {
+        this.addSolid(tx, ty, 'prop_ancient_tree', 1.25);
+      });
+
+      this.addNPC(380, 340, 'npc_lucio', '🌿 Herborista Lucio', () => {
+        if (!state.quests.lucioAccepted) {
+          state.quests.lucioAccepted = true;
+          openDialog('🌿 Herborista Lucio', '¡Caballero! Los monstruos invadieron el bosque y nos faltan medicinas. Si recolectas 5 hierbas curativas en el bosque y me las traes, te recompensaré.', [
+            { label: 'Aceptar Misión', fn: () => { closeModals(); updateHUD(); } }
+          ]);
+        } else if (!state.quests.lucioDone && state.inv.herbs >= 5) {
+          state.inv.herbs -= 5;
+          state.quests.lucioDone = true;
+          state.coins += 120;
+          state.inv.herbs += 2;
+          SoundFX.upgrade();
+          openDialog('🌿 Herborista Lucio', '¡Increíble! Con estas hierbas salvaremos a la aldea. Toma +120 monedas y 2 hierbas preparadas para ti.', [
+            { label: '¡Gracias!', fn: () => { closeModals(); updateHUD(); } }
+          ]);
+        } else {
+          openDialog('🌿 Herborista Lucio', state.quests.lucioDone
+            ? 'Gracias por ayudarnos. Recuerda que puedes venderme o comprar hierbas en el menú Forja/Comercio.'
+            : `Necesito 5 hierbas curativas del bosque (tienes ${state.inv.herbs}/5).`, [
+            { label: 'Abrir Comercio', fn: () => { closeModals(); openShopModal(); } },
+            { label: 'Cerrar', fn: closeModals }
+          ]);
+        }
+      });
+
+      this.addNPC(1210, 340, 'npc_smith', '⚒️ Herrero Borin', () => {
+        openDialog('⚒️ Herrero Borin', 'Puedo forjar y mejorar tu espada plateada, venderte amuletos o comprarte materiales de monstruos y hierbas.', [
+          { label: '⚒️ Abrir Forja / Comercio', fn: () => { closeModals(); openShopModal(); } },
+          { label: 'Cerrar', fn: closeModals }
+        ]);
+      });
+
+      this.addNPC(380, 745, 'npc_villager', '👵 Aldeana Mira', () => {
+        openDialog('👵 Aldeana Mira', 'Al sur está el Puente del Río Plateado y la Aldea del Sur. Al este, el bosque lleva hasta la Guarida Oscura.', [
+          { label: 'La protegeré', fn: closeModals }
+        ]);
+      });
+    } else if (id === 'bosque_sendero') {
+      [[200, 180], [450, 160], [1120, 160], [1400, 200], [220, 860], [520, 880], [1080, 860], [1390, 840], [960, 260], [640, 760]].forEach(([tx, ty]) => {
+        this.addSolid(tx, ty, 'prop_ancient_tree', 1.3);
+      });
+      this.addSolid(460, 525, 'prop_log', 1.25, null, null, true);
+      this.addSolid(1080, 515, 'prop_rock', 1.25, null, null, true);
+      this.addSolid(800, 290, 'prop_log', 1.25, null, null, true);
+      this.spawnHerb(310, 290);
+      this.spawnHerb(680, 710);
+      this.spawnHerb(1220, 310);
+      this.spawnHerb(1260, 750);
+      this.spawnEnemy(540, 360, 'wolf');
+      this.spawnEnemy(960, 680, 'wolf');
+      this.spawnEnemy(1180, 520, 'skeleton');
+      this.spawnEnemy(690, 280, 'wolf');
+    } else if (id === 'bosque_norte') {
+      [[190, 180], [480, 140], [1080, 150], [1380, 210], [220, 820], [1360, 840], [640, 340], [980, 700]].forEach(([tx, ty]) => {
+        this.addSolid(tx, ty, 'prop_ancient_tree', 1.3);
+      });
+      this.addSolid(620, 525, 'prop_rock', 1.25, null, null, true);
+      this.addSolid(1120, 525, 'prop_log', 1.25, null, null, true);
+      this.spawnHerb(320, 330);
+      this.spawnHerb(860, 240);
+      this.spawnHerb(1180, 690);
+      this.spawnEnemy(490, 420, 'wolf');
+      this.spawnEnemy(950, 370, 'skeleton');
+      this.spawnEnemy(1240, 520, 'wolf');
+    } else if (id === 'cruce_caminos') {
+      [[210, 170], [1390, 170], [210, 860], [1390, 860], [540, 260], [1060, 260], [540, 780], [1060, 780]].forEach(([tx, ty]) => {
+        this.addSolid(tx, ty, 'prop_ancient_tree', 1.3);
+      });
+      this.addSolid(560, 525, 'prop_rock', 1.3, null, null, true);
+      this.addSolid(1040, 525, 'prop_log', 1.25, null, null, true);
+      this.spawnHerb(390, 690);
+      this.spawnHerb(1180, 320);
+      this.spawnEnemy(540, 400, 'skeleton');
+      this.spawnEnemy(1060, 400, 'monster');
+      this.spawnEnemy(800, 740, 'wolf');
+      this.spawnEnemy(1220, 660, 'skeleton');
+    } else if (id === 'aldea_norte') {
+      this.addSolid(360, 260, 'prop_house', 1.35);
+      this.addSolid(1220, 260, 'prop_house', 1.35);
+      this.addSolid(800, 525, 'prop_campfire', 1.35);
+      [[140, 150], [1460, 150], [150, 880], [1450, 880]].forEach(([tx, ty]) => this.addSolid(tx, ty, 'prop_ancient_tree', 1.2));
+      this.addNPC(420, 355, 'npc_villager', '🛡️ Capitán Elian', () => {
+        openDialog('🛡️ Capitán Elian', '¡Saludos, caballero! La Aldea del Norte vigila el camino hacia el Templo Olvidado. Descansa aquí junto al fuego cuando lo necesites.', [
+          { label: '🔥 Descansar (Curar todo)', fn: () => { state.hp = getEffectiveMaxHp(); state.mp = state.maxMp; SoundFX.heal(); updateHUD(); closeModals(); setLog('🔥 Descansaste en la Aldea del Norte. Vida y Maná restaurados.'); } },
+          { label: 'Cerrar', fn: closeModals }
+        ]);
+      });
+      this.addNPC(1170, 355, 'npc_smith', '🎒 Mercader del Norte', () => {
+        openDialog('🎒 Mercader del Norte', 'Compro materiales de monstruos y hierbas, y vendo amuletos de combate.', [
+          { label: 'Abrir Comercio', fn: () => { closeModals(); openShopModal(); } },
+          { label: 'Cerrar', fn: closeModals }
+        ]);
+      });
+    } else if (id === 'puente_rio') {
+      // Río vertical atravesando el centro con puente de madera
+      floor.fillStyle(0x285b7a, 0.92);
+      floor.fillRect(420, 0, 180, WORLD_H);
+      floor.fillStyle(0x478bb3, 0.45);
+      floor.fillRect(445, 0, 35, WORLD_H);
+      // Puente
+      floor.fillStyle(0x7a5230, 1);
+      floor.fillRect(405, 470, 210, 110);
+      floor.fillStyle(0x9c6b42, 1);
+      floor.fillRect(410, 480, 200, 90);
+      // Barreras del río arriba y abajo del puente
+      const rTop = this.add.rectangle(510, 235, 165, 460, 0, 0);
+      this.physics.add.existing(rTop, true); this.solids.add(rTop);
+      const rBot = this.add.rectangle(510, 815, 165, 460, 0, 0);
+      this.physics.add.existing(rBot, true); this.solids.add(rBot);
+
+      [[180, 180], [210, 820], [1220, 190], [1320, 820], [920, 240]].forEach(([tx, ty]) => this.addSolid(tx, ty, 'prop_ancient_tree', 1.25));
+      this.addSolid(1080, 525, 'prop_rock', 1.25, null, null, true);
+      this.spawnHerb(250, 360);
+      this.spawnHerb(960, 740);
+      this.spawnHerb(1240, 360);
+      this.spawnEnemy(700, 380, 'wolf');
+      this.spawnEnemy(1160, 660, 'wolf');
+      this.spawnEnemy(1310, 480, 'skeleton');
+    } else if (id === 'aldea_sur') {
+      this.addSolid(360, 280, 'prop_house', 1.35);
+      this.addSolid(1220, 280, 'prop_house', 1.35);
+      this.addSolid(1220, 760, 'prop_house', 1.3);
+      this.addSolid(800, 525, 'prop_campfire', 1.35);
+      [[150, 150], [1450, 150], [150, 900], [1450, 900]].forEach(([tx, ty]) => this.addSolid(tx, ty, 'prop_ancient_tree', 1.2));
+      this.addNPC(420, 370, 'npc_villager', '🎣 Pescador Mateo', () => {
+        openDialog('🎣 Pescador Mateo', '¡Bienvenido a la Aldea del Sur! El Pantano Brumoso al norte está lleno de esqueletos y monstruos arcanos, ten cuidado.', [
+          { label: '🔥 Descansar junto al fuego', fn: () => { state.hp = getEffectiveMaxHp(); state.mp = state.maxMp; SoundFX.heal(); updateHUD(); closeModals(); setLog('🔥 Descansaste en la Aldea del Sur.'); } },
+          { label: 'Cerrar', fn: closeModals }
+        ]);
+      });
+      this.addNPC(1170, 370, 'npc_lucio', '🌿 Botánica Clara', () => {
+        openDialog('🌿 Botánica Clara', 'Aquí también compramos hierbas curativas y vendemos amuletos para viajeros.', [
+          { label: 'Abrir Comercio', fn: () => { closeModals(); openShopModal(); } },
+          { label: 'Cerrar', fn: closeModals }
+        ]);
+      });
+    } else if (id === 'pantano_brumoso') {
+      // Charcos oscuros del pantano
+      floor.fillStyle(0x1f3a36, 0.85);
+      floor.fillEllipse(350, 300, 220, 130);
+      floor.fillEllipse(1220, 730, 260, 150);
+      floor.fillEllipse(420, 760, 190, 120);
+      [[180, 180], [1380, 180], [180, 880], [1420, 880], [650, 240], [1150, 360]].forEach(([tx, ty]) => this.addSolid(tx, ty, 'prop_ancient_tree', 1.3));
+      this.addSolid(620, 525, 'prop_log', 1.3, null, null, true);
+      this.addSolid(1040, 525, 'prop_rock', 1.3, null, null, true);
+      this.spawnHerb(510, 310);
+      this.spawnHerb(960, 710);
+      this.spawnHerb(1340, 360);
+      this.spawnEnemy(540, 620, 'skeleton');
+      this.spawnEnemy(1050, 350, 'monster');
+      this.spawnEnemy(1240, 540, 'skeleton');
+      this.spawnEnemy(920, 800, 'wolf');
+    } else if (id === 'templo_antiguo') {
+      floor.fillStyle(0x3a3242, 0.9);
+      floor.fillRect(460, 220, 680, 600);
+      [[220, 180], [1380, 180], [220, 860], [1380, 860], [520, 260], [1080, 260], [520, 780], [1080, 780]].forEach(([tx, ty]) => {
+        this.addSolid(tx, ty, 'prop_rock', 1.45);
+      });
+      this.spawnHerb(800, 300);
+      this.spawnHerb(640, 660);
+      this.spawnEnemy(650, 420, 'skeleton');
+      this.spawnEnemy(980, 420, 'monster');
+      this.spawnEnemy(800, 680, 'monster');
+    } else if (id === 'guarida_oscura') {
+      [[220, 180], [1380, 180], [220, 860], [1380, 860], [580, 280], [1060, 280], [580, 770], [1060, 770]].forEach(([tx, ty]) => {
+        this.addSolid(tx, ty, 'prop_rock', 1.55);
+      });
+      if (!state.quests.bossDefeated) {
+        this.spawnEnemy(1080, 525, 'monster', true);
+        this.spawnEnemy(880, 360, 'skeleton');
+        this.spawnEnemy(880, 690, 'wolf');
+        this.spawnEnemy(1220, 380, 'monster');
+      } else {
+        this.add.text(800, 525, '✨ GUARIDA PURIFICADA ✨\nLas Tierras Olvidadas están a salvo', {
+          fontFamily: 'Courier New', fontSize: '22px', fontStyle: 'bold', color: '#9ef0a2', align: 'center'
+        }).setOrigin(0.5).setDepth(15);
+      }
+    }
+  }
+
+  performSwordAttack() {
+    if (this.attackCooldown > 0) return;
+    this.attackCooldown = 0.34;
+    SoundFX.sword();
+
+    const dirVec = { down: [0, 34], up: [0, -34], left: [-34, 0], right: [34, 0] }[this.facing];
+    const sx = this.player.x + dirVec[0];
+    const sy = this.player.y - 18 + dirVec[1];
+    const slash = this.add.circle(sx, sy, 28, 0xe8f1fa, 0.45).setStrokeStyle(3, 0xffffff).setDepth(24);
+    this.tweens.add({ targets: slash, scale: 1.35, alpha: 0, duration: 150, onComplete: () => slash.destroy() });
+
+    const dmg = getEffectiveDamage();
+    this.enemies.getChildren().forEach((en) => {
+      if (!en.active) return;
+      if (Math.hypot(en.x - sx, en.y - sy) < 50) this.damageEnemy(en, dmg);
+    });
+  }
+
+  performSpellCast() {
+    if (this.spellCooldown > 0) return;
+    if (state.mp < 15) { setLog('❌ No tienes suficiente Maná (15 MP) para lanzar un hechizo.'); return; }
+    this.spellCooldown = 0.45;
+    state.mp -= 15;
+    SoundFX.spell();
+    updateHUD();
+
+    const dirVec = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] }[this.facing];
+    const orb = this.playerSpells.create(this.player.x, this.player.y - 18, 'item_amulet').setScale(1.1).setTint(0x69d2ff).setDepth(23);
+    orb.setVelocity(dirVec[0] * 380, dirVec[1] * 380);
+    this.time.delayedCall(1200, () => { if (orb.active) orb.destroy(); });
+  }
+
+  performHealAnimation() {
+    if (state.inv.herbs <= 0) { setLog('❌ No tienes hierbas curativas para curarte.'); return; }
+    const maxHp = getEffectiveMaxHp();
+    if (state.hp >= maxHp) { setLog('❤️ Tu vida ya está al máximo.'); return; }
+
+    state.inv.herbs -= 1;
+    state.hp = Math.min(maxHp, state.hp + 38);
+    this.healAnimTimer = 0.6;
+    SoundFX.heal();
+    updateHUD();
+    setLog('💚 Te curaste +38 HP usando una Hierba Curativa.');
+
+    for (let i = 0; i < 10; i++) {
+      const p = this.add.circle(this.player.x + Phaser.Math.Between(-14, 14), this.player.y - 10, 3, 0x7df588).setDepth(25);
+      this.tweens.add({ targets: p, y: p.y - 36, alpha: 0, duration: 550, onComplete: () => p.destroy() });
+    }
+  }
+
+  damageEnemy(en, dmg) {
+    en.hp -= dmg;
+    SoundFX.hit();
+    en.setTint(0xff8080);
+    this.time.delayedCall(110, () => { if (en.active) en.clearTint(); });
+
+    const txt = this.add.text(en.x, en.y - 26, `-${dmg}`, {
+      fontFamily: 'Courier New', fontSize: '13px', fontStyle: 'bold', color: '#ffe073'
+    }).setOrigin(0.5).setDepth(26);
+    this.tweens.add({ targets: txt, y: txt.y - 22, alpha: 0, duration: 480, onComplete: () => txt.destroy() });
+
+    if (en.hp <= 0) {
+      const ex = en.x, ey = en.y;
+      if (en.hpBar) en.hpBar.destroy();
+      if (en.bossLabel) en.bossLabel.destroy();
+      const wasBoss = en.isBoss;
+      const eType = en.eType;
+      en.destroy();
+
+      state.quests.enemiesDefeated += 1;
+      // Drop moneda y material
+      this.dropItem(ex, ey, 'item_coin', () => {
+        const gain = wasBoss ? 150 : Phaser.Math.Between(12, 24);
+        state.coins += gain;
+        SoundFX.coin();
+        setLog(`🪙 Recogiste +${gain} monedas.`);
+        updateHUD();
+      });
+
+      if (eType === 'wolf') state.inv.pelts += 1;
+      if (eType === 'skeleton') state.inv.bones += 1;
+      if (eType === 'monster') state.inv.essence += 1;
+
+      if (wasBoss) {
+        state.quests.bossDefeated = true;
+        state.inv.atkAmulets += 1;
+        setLog('🏆 ¡Derrotaste al Señor Espectro! Obtuviste un Amuleto de Ataque y +150 monedas.');
+      } else if (Math.random() < 0.25) {
+        const isLife = Math.random() < 0.5;
+        this.dropItem(ex + 16, ey, 'item_amulet', () => {
+          if (isLife) state.inv.lifeAmulets += 1;
+          else state.inv.atkAmulets += 1;
+          SoundFX.upgrade();
+          setLog(`📿 ¡Encontraste un Amuleto de ${isLife ? 'Vida' : 'Ataque'}! Equípalo en tu Inventario [I].`);
+          updateHUD();
+        });
+      }
+      updateHUD();
+    } else if (en.hpBar) {
+      en.hpBar.width = Math.max(2, 34 * (en.hp / en.maxHp));
+    }
+  }
+
+  dropItem(x, y, tex, onCollect) {
+    const sp = this.add.image(x, y, tex).setScale(1.25).setDepth(9);
+    this.tweens.add({ targets: sp, y: y - 5, duration: 500, yoyo: true, repeat: -1 });
+    this.pickups.push({ x, y, sprite: sp, onCollect });
+  }
+
+  damagePlayer(dmg) {
+    if (this.invulnTimer > 0) return;
+    this.invulnTimer = 0.75;
+    state.hp = Math.max(0, state.hp - dmg);
+    SoundFX.hit();
+    this.player.setTint(0xff6666);
+    this.time.delayedCall(150, () => { if (this.player) this.player.clearTint(); });
+    updateHUD();
+    if (state.hp <= 0) {
+      state.hp = getEffectiveMaxHp();
+      state.mp = state.maxMp;
+      setLog('💀 Caíste en combate y fuiste rescatado hacia la Aldea del Refugio.');
+      this.scene.restart({ target: 'aldea_refugio', x: 480, y: 360 });
+    }
+  }
+
+  update(_, delta) {
+    if (!state.started || !this.player || isAnyModalOpen()) {
+      if (this.player) this.player.setVelocity(0, 0);
+      return;
+    }
+    const dt = delta / 1000;
+    this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    this.spellCooldown = Math.max(0, this.spellCooldown - dt);
+    this.healAnimTimer = Math.max(0, this.healAnimTimer - dt);
+    this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    state.mp = Math.min(state.maxMp, state.mp + dt * 3.5);
+
+    // Sonidos ambientales de animales salvajes en el bosque
+    this.ambientTimer -= dt;
+    if (this.ambientTimer <= 0) {
+      this.ambientTimer = Phaser.Math.FloatBetween(6, 12);
+      if (ZONES[this.zoneId].type === 'forest') {
+        const roll = Math.random();
+        if (roll < 0.35) SoundFX.wolfHowl();
+        else if (roll < 0.7) SoundFX.owlHoot();
+        else SoundFX.birdChirp();
+      }
+    }
+
+    let vx = 0, vy = 0;
+    if (this.keys.left.isDown || this.keys.a.isDown) { vx -= 1; this.facing = 'left'; }
+    if (this.keys.right.isDown || this.keys.d.isDown) { vx += 1; this.facing = 'right'; }
+    if (this.keys.up.isDown || this.keys.w.isDown) { vy -= 1; this.facing = 'up'; }
+    if (this.keys.down.isDown || this.keys.s.isDown) { vy += 1; if (vx === 0) this.facing = 'down'; }
+
+    const crouching = this.keys.crouch.isDown;
+    const running = this.keys.run.isDown && !crouching && state.stamina > 2 && (vx !== 0 || vy !== 0);
+    if (running) state.stamina = Math.max(0, state.stamina - dt * 26);
+    else state.stamina = Math.min(100, state.stamina + dt * 16);
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.jump) && this.jumpOffset === 0) {
+      this.jumpVel = -240;
+    }
+    if (this.jumpOffset < 0 || this.jumpVel < 0) {
+      this.jumpOffset += this.jumpVel * dt;
+      this.jumpVel += 650 * dt;
+      if (this.jumpOffset >= 0) { this.jumpOffset = 0; this.jumpVel = 0; }
+    }
+
+    if (vx !== 0 || vy !== 0) {
+      const len = Math.hypot(vx, vy);
+      const spd = crouching ? 85 : (running ? 235 : 150);
+      this.player.setVelocity((vx / len) * spd, (vy / len) * spd);
+      this.player.anims.play('k_' + this.facing, true);
+      this.player.anims.timeScale = running ? 1.45 : 1;
+    } else {
+      this.player.setVelocity(0, 0);
+      this.player.anims.stop();
+      const idleMap = { down: 0, up: 1, left: 2, right: 3 };
+      this.player.setFrame(idleMap[this.facing]);
+    }
+
+    this.player.setScale(crouching ? 1.32 : 1.25, crouching ? 0.96 : 1.25);
+    this.shadow.setPosition(this.player.x, this.player.y - 2);
+    if (this.healAnimTimer > 0) this.player.setTint(0x98ff98);
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.attack)) this.performSwordAttack();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.spell)) this.performSpellCast();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.heal)) this.performHealAnimation();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.map)) openOldMap();
+    if (Phaser.Input.Keyboard.JustDown(this.keys.inv)) openInventory();
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.interact)) {
+      const near = this.interactables.find(o => Math.hypot(o.x - this.player.x, o.y - this.player.y) < o.r);
+      if (near) near.action();
+    }
+
+    // Recoger objetos
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const p = this.pickups[i];
+      if (Math.hypot(p.x - this.player.x, p.y - this.player.y) < 34) {
+        p.sprite.destroy();
+        p.onCollect();
+        this.pickups.splice(i, 1);
+      }
+    }
+
+    // IA de enemigos
+    this.enemies.getChildren().forEach((en) => {
+      if (!en.active) return;
+      en.hitCd = Math.max(0, en.hitCd - dt);
+      const dist = Math.hypot(this.player.x - en.x, this.player.y - en.y);
+      if (dist < en.aggroRange) {
+        const ang = Math.atan2(this.player.y - 16 - en.y, this.player.x - en.x);
+        if (en.eType === 'monster' && dist > 140) {
+          en.setVelocity(Math.cos(ang) * en.speed * 0.65, Math.sin(ang) * en.speed * 0.65);
+          en.castCd -= dt;
+          if (en.castCd <= 0) {
+            en.castCd = en.isBoss ? 1.5 : 2.3;
+            const orb = this.enemyProjectiles.create(en.x, en.y, 'item_amulet').setTint(0xc75cff).setScale(1.1).setDepth(16);
+            orb.setVelocity(Math.cos(ang) * 230, Math.sin(ang) * 230);
+            this.time.delayedCall(2200, () => { if (orb.active) orb.destroy(); });
+          }
+        } else {
+          en.setVelocity(Math.cos(ang) * en.speed, Math.sin(ang) * en.speed);
+        }
+        if (dist < 32 && en.hitCd <= 0) {
+          en.hitCd = 0.9;
+          this.damagePlayer(en.dmg);
+        }
+      } else {
+        en.setVelocity(0, 0);
+      }
+      if (en.hpBar) en.hpBar.setPosition(en.x, en.y - 26 * en.scaleY);
+      if (en.bossLabel) en.bossLabel.setPosition(en.x, en.y - 48);
+    });
+
+    // Transiciones entre zonas por senderos
+    const ex = ZONES[this.zoneId].exits.find(e => Math.hypot(e.x - this.player.x, e.y - this.player.y) < 34);
+    if (ex) {
+      this.scene.restart({ target: ex.target, x: ex.tx, y: ex.ty });
+    }
+    updateHUD();
+  }
+}
+
+// ===================== UI Y MODALES =====================
+function startGame() {
+  SoundFX.init();
+  state.started = true;
+  document.getElementById('titleScreen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('questBox').style.display = 'block';
+  document.getElementById('topRight').style.display = 'flex';
+  document.getElementById('msgLog').style.display = 'block';
+  document.getElementById('controlsHint').style.display = 'block';
+  updateHUD();
+}
+
+function setLog(txt) { document.getElementById('msgLog').textContent = txt; }
+
+function updateHUD() {
+  const maxHp = getEffectiveMaxHp();
+  document.getElementById('hpTxt').textContent = `${Math.round(state.hp)}/${maxHp}`;
+  document.getElementById('hpFill').style.width = `${(state.hp / maxHp) * 100}%`;
+  document.getElementById('mpTxt').textContent = `${Math.round(state.mp)}/${state.maxMp}`;
+  document.getElementById('mpFill').style.width = `${(state.mp / state.maxMp) * 100}%`;
+  document.getElementById('stTxt').textContent = `${Math.round(state.stamina)}/100`;
+  document.getElementById('stFill').style.width = `${state.stamina}%`;
+  document.getElementById('coinsTxt').textContent = state.coins;
+  document.getElementById('swordLvTxt').textContent = state.swordLevel;
+  document.getElementById('herbsTxt').textContent = state.inv.herbs;
+
+  const qM = document.getElementById('qMain');
+  qM.textContent = `• Principal: Derrota al Señor Espectro (${state.quests.bossDefeated ? 1 : 0}/1)`;
+  qM.classList.toggle('q-done', state.quests.bossDefeated);
+
+  const qL = document.getElementById('qLucio');
+  qL.textContent = state.quests.lucioDone
+    ? '• Secundaria (Lucio): ¡Hierbas entregadas! ✔'
+    : `• Secundaria (Lucio): Hierbas en el bosque (${Math.min(5, state.inv.herbs)}/5)`;
+  qL.classList.toggle('q-done', state.quests.lucioDone);
+
+  const qW = document.getElementById('qWolves');
+  qW.textContent = `• Defensa: Derrota enemigos del bosque (${Math.min(6, state.quests.enemiesDefeated)}/6)`;
+  qW.classList.toggle('q-done', state.quests.enemiesDefeated >= 6);
+}
+
+function isAnyModalOpen() {
+  return ['mapModal', 'invModal', 'shopModal', 'dialogModal'].some(id => document.getElementById(id).style.display === 'flex');
+}
+
+function closeModals() {
+  ['mapModal', 'invModal', 'shopModal', 'dialogModal'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+}
+
+function openOldMap() {
+  const svg = document.getElementById('mapSvg');
+  const lines = [
+    ['aldea_refugio', 'bosque_sendero'],
+    ['aldea_refugio', 'bosque_norte'],
+    ['aldea_refugio', 'puente_rio'],
+    ['bosque_norte', 'cruce_caminos'],
+    ['bosque_sendero', 'cruce_caminos'],
+    ['cruce_caminos', 'aldea_norte'],
+    ['cruce_caminos', 'templo_antiguo'],
+    ['templo_antiguo', 'guarida_oscura'],
+    ['bosque_sendero', 'guarida_oscura'],
+    ['bosque_sendero', 'pantano_brumoso'],
+    ['puente_rio', 'aldea_sur'],
+    ['aldea_sur', 'pantano_brumoso'],
+    ['pantano_brumoso', 'guarida_oscura']
+  ];
+  let out = '';
+  // Río plateado ilustrativo y montañas en el pergamino
+  out += `<path d="M 40 270 Q 170 290 250 355 T 470 325" fill="none" stroke="#6aa0b8" stroke-width="14" opacity="0.45"/>`;
+  out += `<polygon points="545,190 570,150 595,190" fill="#9c805c" opacity="0.55"/>`;
+  out += `<polygon points="585,200 615,152 645,200" fill="#876b49" opacity="0.55"/>`;
+  // Rosa de los vientos
+  out += `<g transform="translate(625,55)" stroke="#5c3d1e" stroke-width="1.5">
+    <circle cx="0" cy="0" r="22" fill="#e6d2a2" opacity="0.8"/>
+    <line x1="0" y1="-18" x2="0" y2="18"/><line x1="-18" y1="0" x2="18" y2="0"/>
+    <text x="0" y="-24" text-anchor="middle" font-size="10" font-weight="bold" fill="#4f2f13" stroke="none">N</text>
+    <text x="0" y="32" text-anchor="middle" font-size="10" font-weight="bold" fill="#4f2f13" stroke="none">S</text>
+    <text x="26" y="3" text-anchor="middle" font-size="10" font-weight="bold" fill="#4f2f13" stroke="none">E</text>
+    <text x="-26" y="3" text-anchor="middle" font-size="10" font-weight="bold" fill="#4f2f13" stroke="none">O</text>
+  </g>`;
+
+  out += lines.map(([a, b]) => `<line x1="${ZONES[a].x}" y1="${ZONES[a].y}" x2="${ZONES[b].x}" y2="${ZONES[b].y}" stroke="#7a542d" stroke-width="3" stroke-dasharray="7,4"/>`).join('');
+  Object.entries(ZONES).forEach(([k, z]) => {
+    const here = state.zone === k;
+    const shortName = z.name.split(' (')[0].split(' —')[0];
+    if (here) {
+      out += `<circle cx="${z.x}" cy="${z.y}" r="22" fill="#c93b3b" opacity="0.25"/>`;
+    }
+    out += `<circle cx="${z.x}" cy="${z.y}" r="${here ? 16 : 13}" fill="${here ? '#b83232' : '#7d5b34'}" stroke="#3d2a16" stroke-width="2.5"/>`;
+    out += `<text x="${z.x}" y="${z.y + 4}" text-anchor="middle" font-size="12">${here ? '⚔️' : z.icon}</text>`;
+    out += `<text x="${z.x}" y="${z.y + 28}" text-anchor="middle" font-size="10" font-family="Courier New" font-weight="bold" fill="#3d2a16">${shortName}</text>`;
+  });
+  svg.innerHTML = out;
+  document.getElementById('mapModal').style.display = 'flex';
+}
+
+function openInventory() {
+  const c = document.getElementById('invContent');
+  c.innerHTML = `
+    <div class="grid-2">
+      <div class="inv-row"><span>🌿 Hierbas Curativas: <b>${state.inv.herbs}</b></span><button class="game-btn" onclick="useHerbUI()">Curar [H]</button></div>
+      <div class="inv-row"><span>🐺 Pieles de Lobo: <b>${state.inv.pelts}</b></span><span>Material</span></div>
+      <div class="inv-row"><span>🦴 Huesos Antiguos: <b>${state.inv.bones}</b></span><span>Material</span></div>
+      <div class="inv-row"><span>🔮 Esencia Oscura: <b>${state.inv.essence}</b></span><span>Material</span></div>
+      <div class="inv-row"><span>❤️ Amuleto Vida (${state.inv.lifeAmulets})</span><button class="game-btn" onclick="toggleAmulet('life')">${state.equipped.lifeAmulet ? 'Equipado ✔' : 'Equipar'}</button></div>
+      <div class="inv-row"><span>⚔️ Amuleto Ataque (${state.inv.atkAmulets})</span><button class="game-btn" onclick="toggleAmulet('atk')">${state.equipped.atkAmulet ? 'Equipado ✔' : 'Equipar'}</button></div>
+    </div>
+    <p style="font-size:11px; color:#c8bca6; margin-top:10px;">Daño actual: <b>${getEffectiveDamage()}</b> | Vida Máx: <b>${getEffectiveMaxHp()}</b></p>
+  `;
+  document.getElementById('invModal').style.display = 'flex';
+}
+
+function useHerbUI() {
+  const sc = game.scene.getScene('TierrasScene');
+  if (sc) sc.performHealAnimation();
+  openInventory();
+}
+
+function toggleAmulet(kind) {
+  if (kind === 'life' && state.inv.lifeAmulets > 0) state.equipped.lifeAmulet = !state.equipped.lifeAmulet;
+  if (kind === 'atk' && state.inv.atkAmulets > 0) state.equipped.atkAmulet = !state.equipped.atkAmulet;
+  state.hp = Math.min(state.hp, getEffectiveMaxHp());
+  updateHUD();
+  openInventory();
+}
+
+function openShopModal() {
+  document.getElementById('shopCoins').textContent = state.coins;
+  document.getElementById('shopSwordLv').textContent = state.swordLevel;
+  const upgradeCost = state.swordLevel * 45;
+  document.getElementById('shopContent').innerHTML = `
+    <div style="font-size:12px; color:#9ec29d; margin-bottom:6px;"><b>⚒️ Forja y Amuletos</b></div>
+    <div class="grid-2">
+      <div class="inv-row"><span>⚔️ Mejorar Espada (+8 Daño)</span><button class="game-btn primary" onclick="upgradeSword(${upgradeCost})">${upgradeCost}g</button></div>
+      <div class="inv-row"><span>🌿 Comprar Hierba Curativa</span><button class="game-btn" onclick="buyGear('herb', 20)">20g</button></div>
+      <div class="inv-row"><span>❤️ Amuleto de Vida (+35 HP)</span><button class="game-btn" onclick="buyGear('life', 75)">75g</button></div>
+      <div class="inv-row"><span>⚔️ Amuleto de Ataque (+10 Daño)</span><button class="game-btn" onclick="buyGear('atk', 85)">85g</button></div>
+    </div>
+    <div style="font-size:12px; color:#e5c158; margin:12px 0 6px;"><b>💰 Vender Materiales Recolectados</b></div>
+    <div class="grid-2">
+      <div class="inv-row"><span>🌿 Vender Hierba (${state.inv.herbs})</span><button class="game-btn" onclick="sellMat('herbs', 15)">+15g</button></div>
+      <div class="inv-row"><span>🐺 Vender Piel (${state.inv.pelts})</span><button class="game-btn" onclick="sellMat('pelts', 20)">+20g</button></div>
+      <div class="inv-row"><span>🦴 Vender Hueso (${state.inv.bones})</span><button class="game-btn" onclick="sellMat('bones', 18)">+18g</button></div>
+      <div class="inv-row"><span>🔮 Vender Esencia (${state.inv.essence})</span><button class="game-btn" onclick="sellMat('essence', 35)">+35g</button></div>
+    </div>
+  `;
+  document.getElementById('shopModal').style.display = 'flex';
+}
+
+function upgradeSword(cost) {
+  if (state.coins < cost) { setLog('❌ No tienes suficientes monedas para mejorar la espada.'); return; }
+  state.coins -= cost;
+  state.swordLevel += 1;
+  SoundFX.upgrade();
+  setLog(`⚔️ ¡Tu Espada Plateada subió a Nivel ${state.swordLevel}!`);
+  updateHUD();
+  openShopModal();
+}
+
+function buyGear(type, cost) {
+  if (state.coins < cost) { setLog('❌ Monedas insuficientes.'); return; }
+  state.coins -= cost;
+  if (type === 'herb') state.inv.herbs += 1;
+  if (type === 'life') { state.inv.lifeAmulets += 1; state.equipped.lifeAmulet = true; }
+  if (type === 'atk') { state.inv.atkAmulets += 1; state.equipped.atkAmulet = true; }
+  SoundFX.coin();
+  updateHUD();
+  openShopModal();
+}
+
+function sellMat(key, price) {
+  if (state.inv[key] <= 0) { setLog('❌ No tienes ese material para vender.'); return; }
+  state.inv[key] -= 1;
+  state.coins += price;
+  SoundFX.coin();
+  setLog(`💰 Vendiste 1 material por +${price} monedas.`);
+  updateHUD();
+  openShopModal();
+}
+
+function openDialog(speaker, body, buttons) {
+  document.getElementById('dialogSpeaker').textContent = speaker;
+  document.getElementById('dialogBody').textContent = body;
+  const box = document.getElementById('dialogActions');
+  box.innerHTML = '';
+  buttons.forEach((b) => {
+    const btn = document.createElement('button');
+    btn.className = 'game-btn';
+    btn.textContent = b.label;
+    btn.onclick = b.fn;
+    box.appendChild(btn);
+  });
+  document.getElementById('dialogModal').style.display = 'flex';
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModals();
+});
+
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game-container',
+  width: 960,
+  height: 600,
+  pixelArt: true,
+  roundPixels: true,
+  physics: { default: 'arcade', arcade: { debug: false } },
+  scene: [TierrasScene]
+});
+</script>
+</body>
+</html>
+

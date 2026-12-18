@@ -1,0 +1,3670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pennywise: 3 Pisos de Terror — Edición Completa</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #040406;
+      color: #f1f5f9;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    /* MENÚ PRINCIPAL ATMOSFÉRICO */
+    #main-menu {
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 25%, rgba(153, 27, 27, 0.28), rgba(4, 4, 7, 0.96) 72%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 1px, transparent 1px, transparent 3px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 20px;
+      overflow-y: auto;
+    }
+    .menu-card {
+      max-width: 860px;
+      width: 100%;
+      background: rgba(10, 10, 15, 0.92);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      box-shadow: 0 0 60px rgba(220, 38, 38, 0.25), inset 0 0 30px rgba(0, 0, 0, 0.8);
+      border-radius: 14px;
+      padding: 28px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .menu-header {
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 14px;
+    }
+    .menu-subtitle {
+      font-size: 0.78rem;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      color: #f87171;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .menu-header h1 {
+      font-size: clamp(1.9rem, 4.4vw, 3.2rem);
+      letter-spacing: 2px;
+      color: #ffffff;
+      text-shadow: 0 0 22px rgba(239, 68, 68, 0.85);
+      text-transform: uppercase;
+      line-height: 1.1;
+    }
+    .menu-header p {
+      margin-top: 8px;
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      line-height: 1.5;
+    }
+
+    .floors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .floor-box {
+      background: rgba(20, 20, 28, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-left: 3px solid #dc2626;
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .floor-box h3 {
+      font-size: 0.92rem;
+      color: #fca5a5;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .floor-box p {
+      font-size: 0.83rem;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+
+    .settings-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: rgba(24, 24, 34, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 12px 18px;
+    }
+    .brightness-control {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      min-width: 260px;
+    }
+    .brightness-control label {
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #fde047;
+      white-space: nowrap;
+    }
+    .brightness-control input[type="range"] {
+      flex: 1;
+      accent-color: #ef4444;
+      cursor: pointer;
+      height: 6px;
+    }
+    .brightness-val {
+      font-family: monospace;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #fff;
+      min-width: 48px;
+      text-align: right;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 8px 16px;
+      background: rgba(15, 15, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+    }
+    .controls-grid span strong { color: #fca5a5; }
+
+    .menu-actions {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 4px;
+    }
+    .btn-start {
+      padding: 14px 40px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: #fff;
+      background: linear-gradient(135deg, #991b1b, #dc2626);
+      border: 1px solid #f87171;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(220, 38, 38, 0.5);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+    .btn-start:hover { transform: scale(1.03); filter: brightness(1.14); }
+
+    /* PANEL DE PAUSA HTML CON SLIDER DE BRILLO */
+    #pause-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 4, 8, 0.84);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 25;
+      padding: 20px;
+    }
+    .pause-card {
+      max-width: 520px;
+      width: 100%;
+      background: #0b0b12;
+      border: 2px solid #dc2626;
+      border-radius: 12px;
+      padding: 26px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.9);
+    }
+    .pause-card h2 {
+      color: #f87171;
+      font-size: 1.8rem;
+      letter-spacing: 2px;
+    }
+    .pause-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+    .btn-sec {
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: #1e293b;
+      color: #f8fafc;
+      cursor: pointer;
+    }
+    .btn-sec:hover { background: #334155; }
+    .btn-danger {
+      background: #991b1b;
+      border-color: #f87171;
+    }
+    .btn-danger:hover { background: #b91c1c; }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- MENÚ PRINCIPAL SEGURO (EL JUEGO NO CORRE HASTA PULSAR JUGAR) -->
+  <div id="main-menu">
+    <div class="menu-card">
+      <div class="menu-header">
+        <div class="menu-subtitle">Pesadilla Vertical • 3 Pisos • 3 Cazadores</div>
+        <h1>Pennywise: 3 Pisos de Terror</h1>
+        <p>
+          Sobrevive cada noche hasta las <strong>6:00 AM</strong> para desbloquear las escaleras hacia el siguiente piso.
+          Al sobrevivir la tercera noche, deberás <strong>descender desde el Piso 3 hasta la Salida Principal del Piso 1</strong>.
+        </p>
+      </div>
+
+      <div class="floors-grid">
+        <div class="floor-box">
+          <h3>Piso 1 — Ala Hospitalaria</h3>
+          <p>Paredes blancas agrietadas y manchas de sangre. <strong>Enemigo:</strong> Pennywise. Sobrevive hasta las 6:00 AM para subir.</p>
+        </div>
+        <div class="floor-box">
+          <h3>Piso 2 — Laboratorio Oscuro</h3>
+          <p>Pasillos industriales y celdas rotas. <strong>Enemigos:</strong> Pennywise + Jason Voorhees. Sobrevive hasta las 6:00 AM.</p>
+        </div>
+        <div class="floor-box">
+          <h3>Piso 3 → Mundo Abierto</h3>
+          <p>Tras sobrevivir al Piso 3 (Pennywise + Jason con Mike Tyson) y bajar al Piso 1, ¡sales al <strong>Campo Abierto, Ciudad, Alcantarillas, Coches, Mar, Lobos/Osos e Isla a 100 km</strong>!</p>
+        </div>
+      </div>
+
+      <div class="settings-row">
+        <div class="brightness-control">
+          <label for="brightness-slider">☀️ Brillo del Juego:</label>
+          <input type="range" id="brightness-slider" min="0.6" max="2.2" step="0.05" value="1.25" />
+          <span class="brightness-val" id="brightness-value">125%</span>
+        </div>
+      </div>
+
+      <div class="controls-grid">
+        <span><strong>WASD / Flechas:</strong> Moverse / Conducir</span>
+        <span><strong>Ratón (o Q/E):</strong> Girar cámara</span>
+        <span><strong>SHIFT:</strong> Correr / Turbo coche</span>
+        <span><strong>F / E:</strong> Puerta / Coche / Alcantarilla / Helicóptero / Vendaje</span>
+        <span><strong>Clic Izq. / Espacio:</strong> Atacar con cuchilla</span>
+        <span><strong>ESC:</strong> Pausa y ajustes</span>
+      </div>
+
+      <div class="menu-actions" style="gap: 12px; flex-wrap: wrap;">
+        <button class="btn-start" id="btn-play">Comenzar Pesadilla (3 Pisos)</button>
+        <button class="btn-sec" id="btn-play-open" style="border-color:#38bdf8; color:#bae6fd;">Salir a Campo Abierto y Ciudad</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MENÚ DE PAUSA CON CONTROL DE BRILLO EN TIEMPO REAL -->
+  <div id="pause-overlay">
+    <div class="pause-card">
+      <h2>JUEGO EN PAUSA</h2>
+      <p style="color:#cbd5e1; font-size:0.92rem;">Ajusta el brillo o continúa tu huida.</p>
+      <div class="settings-row">
+        <div class="brightness-control">
+          <label for="pause-brightness-slider">☀️ Brillo:</label>
+          <input type="range" id="pause-brightness-slider" min="0.6" max="2.2" step="0.05" value="1.25" />
+          <span class="brightness-val" id="pause-brightness-value">125%</span>
+        </div>
+      </div>
+      <div class="pause-buttons">
+        <button class="btn-sec" id="btn-resume">Reanudar (ESC)</button>
+        <button class="btn-sec" id="btn-advance-hour">Adelantar +1 Hora [T]</button>
+        <button class="btn-sec btn-danger" id="btn-restart">Volver al Menú [R]</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    const VIEW_W = 1280;
+    const VIEW_H = 720;
+    const RAY_W = 640;
+    const RAY_H = 360;
+    const TEX_SIZE = 64;
+    const MAP_SIZE = 28;
+
+    // Cada noche va de 00:00 AM a 06:00 AM (6 horas de juego = 150 segundos reales por noche, 25s/hora)
+    const NIGHT_START_HOUR = 0.0;
+    const NIGHT_END_HOUR = 6.0;
+    const REAL_SEC_PER_NIGHT = 150;
+
+    // Estado global compartido con UI HTML
+    const GameSettings = {
+      brightness: 1.25,
+      started: false,
+      startMode: 'building' // 'building' o 'openworld'
+    };
+
+    // =========================================================================
+    // 1. GENERADOR PROCEDURAL DE TEXTURAS 64x64 (PAREDES BLANCAS, PISO CONCRETO, PUERTAS)
+    // =========================================================================
+    function createProceduralTextures() {
+      const textures = {};
+
+      const makeTex = (drawFn) => {
+        const c = document.createElement('canvas');
+        c.width = TEX_SIZE;
+        c.height = TEX_SIZE;
+        const ctx = c.getContext('2d');
+        drawFn(ctx, TEX_SIZE);
+        return ctx.getImageData(0, 0, TEX_SIZE, TEX_SIZE).data;
+      };
+
+      // Base de pared blanca sucia y desgastada
+      const drawWhiteWallBase = (ctx, s, tint = '#e8e6e1') => {
+        ctx.fillStyle = tint;
+        ctx.fillRect(0, 0, s, s);
+
+        // Textura de yeso y manchas de humedad
+        for (let i = 0; i < 240; i++) {
+          const x = (i * 37) % s;
+          const y = (i * 53) % s;
+          const v = 205 + ((i * 19) % 35);
+          ctx.fillStyle = `rgba(${v}, ${v - 3}, ${v - 7}, 0.25)`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+
+        // Zócalo inferior oscuro y suciedad arriba
+        ctx.fillStyle = 'rgba(70, 68, 65, 0.35)';
+        ctx.fillRect(0, s - 6, s, 6);
+        ctx.fillStyle = 'rgba(50, 52, 58, 0.2)';
+        ctx.fillRect(0, 0, s, 4);
+
+        // Grietas finas
+        ctx.strokeStyle = 'rgba(65, 60, 58, 0.55)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(10, 8);
+        ctx.lineTo(15, 22);
+        ctx.lineTo(12, 34);
+        ctx.moveTo(48, 40);
+        ctx.lineTo(54, 52);
+        ctx.stroke();
+      };
+
+      // ID 1: Pared blanca desgastada con humedad
+      textures[1] = makeTex((ctx, s) => {
+        drawWhiteWallBase(ctx, s, '#eceae4');
+        // Mancha de humedad verdosa/marrón
+        ctx.fillStyle = 'rgba(92, 86, 74, 0.22)';
+        ctx.beginPath();
+        ctx.arc(34, 46, 13, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // ID 2: Pared blanca con GRAFITIS inquietantes
+      textures[2] = makeTex((ctx, s) => {
+        drawWhiteWallBase(ctx, s, '#e6e4df');
+        ctx.save();
+        ctx.fillStyle = '#991b1b';
+        ctx.font = 'bold 13px monospace';
+        ctx.fillText('6:00 AM', 6, 22);
+        ctx.fillStyle = '#18181b';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText('NO ESCAPE', 5, 38);
+        // Símbolo de globo / sonrisa macabra
+        ctx.strokeStyle = '#b91c1c';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(46, 48, 7, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      // ID 3: Pared blanca con SALPICADURAS Y HUELLAS DE SANGRE
+      textures[3] = makeTex((ctx, s) => {
+        drawWhiteWallBase(ctx, s, '#eae7e1');
+        ctx.fillStyle = '#880808';
+        // Salpicadura principal
+        ctx.beginPath();
+        ctx.arc(28, 30, 8, 0, Math.PI * 2);
+        ctx.arc(36, 25, 5, 0, Math.PI * 2);
+        ctx.arc(22, 36, 4, 0, Math.PI * 2);
+        ctx.fill();
+        // Chorretones de sangre
+        ctx.fillRect(26, 32, 2, 18);
+        ctx.fillRect(35, 27, 2, 22);
+        ctx.fillRect(21, 37, 1.5, 14);
+        // Pequeñas gotas
+        for (let i = 0; i < 14; i++) {
+          ctx.fillRect((i * 13 + 9) % 56, (i * 17 + 11) % 54, 2, 2);
+        }
+      });
+
+      // ID 4: Pared blanca ROTA CON AGUJEROS OSCUROS Y LADRILLO EXPUESTO
+      textures[4] = makeTex((ctx, s) => {
+        drawWhiteWallBase(ctx, s, '#e4e2dc');
+        // Agujero irregular profundo
+        ctx.fillStyle = '#3f2e26';
+        ctx.beginPath();
+        ctx.moveTo(18, 22);
+        ctx.lineTo(44, 18);
+        ctx.lineTo(50, 36);
+        ctx.lineTo(38, 48);
+        ctx.lineTo(16, 42);
+        ctx.closePath();
+        ctx.fill();
+
+        // Interior oscuro / hueco negro
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.moveTo(22, 26);
+        ctx.lineTo(40, 23);
+        ctx.lineTo(44, 35);
+        ctx.lineTo(35, 43);
+        ctx.lineTo(20, 39);
+        ctx.closePath();
+        ctx.fill();
+
+        // Ladrillos rotos alrededor del hueco
+        ctx.fillStyle = '#7c2d12';
+        ctx.fillRect(21, 21, 7, 4);
+        ctx.fillRect(36, 41, 8, 4);
+      });
+
+      // ID 5: Pared blanca con CUCHILLOS Y MACHETES CLAVADOS + SANGRE
+      textures[5] = makeTex((ctx, s) => {
+        drawWhiteWallBase(ctx, s, '#e8e5df');
+        // Sangre alrededor de los cortes
+        ctx.fillStyle = '#7f1d1d';
+        ctx.fillRect(18, 25, 3, 18);
+        ctx.fillRect(43, 29, 3, 21);
+
+        // Cuchillo 1 clavado en ángulo
+        ctx.save();
+        ctx.translate(19, 25);
+        ctx.rotate(-0.45);
+        ctx.fillStyle = '#cbd5e1'; // hoja metálica
+        ctx.fillRect(0, -2, 11, 4);
+        ctx.fillStyle = '#1e293b'; // empuñadura negra
+        ctx.fillRect(11, -3, 9, 6);
+        ctx.restore();
+
+        // Machete grande clavado a la derecha
+        ctx.save();
+        ctx.translate(44, 30);
+        ctx.rotate(-0.35);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(0, -3, 13, 6);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(0, -3, 4, 6); // filo ensangrentado
+        ctx.fillStyle = '#451a03'; // mango madera
+        ctx.fillRect(13, -3.5, 9, 7);
+        ctx.restore();
+      });
+
+      // ID 6: PUERTA NORMAL (Cerrada - madera reforzada con marco y cerradura)
+      textures[6] = makeTex((ctx, s) => {
+        // Marco de pared blanca alrededor
+        ctx.fillStyle = '#dcdad4';
+        ctx.fillRect(0, 0, s, s);
+        // Marco metálico oscuro
+        ctx.fillStyle = '#27272a';
+        ctx.fillRect(6, 4, s - 12, s - 4);
+        // Hoja de puerta madera envejecida
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(9, 7, s - 18, s - 7);
+        // Paneles interiores
+        ctx.fillStyle = '#472c18';
+        ctx.fillRect(13, 12, s - 26, 18);
+        ctx.fillRect(13, 35, s - 26, 22);
+        // Ventanilla reforzada
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(22, 15, 20, 11);
+        ctx.strokeStyle = '#71717a';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(22, 15, 20, 11);
+        // Manija metálica dorada/gris
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(46, 34, 4, 6);
+      });
+
+      // ID 7: PUERTA DE ESCALERA BLOQUEADA (Luz Roja - se abre a las 6:00 AM)
+      textures[7] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(6, 6, s - 12, s - 6);
+        // Franjas de peligro amarillas/negras abajo
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(8, s - 10, s - 16, 6);
+        // Luz piloto ROJA arriba (BLOQUEADA)
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(22, 9, 20, 6);
+        // Texto EXIT / PISO
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = 'bold 9px monospace';
+        ctx.fillText('LOCKED', 15, 32);
+        ctx.fillText('6:00AM', 15, 43);
+      });
+
+      // ID 8: PUERTA DE ESCALERA / SALIDA DESBLOQUEADA (Luz Verde brillante)
+      textures[8] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#14532d';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#166534';
+        ctx.fillRect(6, 6, s - 12, s - 6);
+        // Luz piloto VERDE brillante arriba (ABIERTA)
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(18, 8, 28, 8);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText('OPEN', 20, 33);
+        ctx.fillText('GO >>', 17, 45);
+      });
+
+      // ID 9: PISO DE CONCRETO TEXTURIZADO (con juntas, poro y grietas)
+      textures[9] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#7a7d82';
+        ctx.fillRect(0, 0, s, s);
+
+        // Granulado de concreto
+        for (let i = 0; i < 360; i++) {
+          const x = (i * 29) % s;
+          const y = (i * 47) % s;
+          const shade = 105 + ((i * 23) % 36);
+          ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 5})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+
+        // Juntas de losas de concreto
+        ctx.strokeStyle = 'rgba(42, 44, 48, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(1, 1, s - 2, s - 2);
+        ctx.beginPath();
+        ctx.moveTo(0, s / 2);
+        ctx.lineTo(s, s / 2);
+        ctx.stroke();
+
+        // Grieta en el concreto
+        ctx.strokeStyle = 'rgba(35, 36, 40, 0.7)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(14, 10);
+        ctx.lineTo(24, 21);
+        ctx.lineTo(31, 26);
+        ctx.stroke();
+      });
+
+      // ID 10: ASFALTO DE CALLE (con marcas viales)
+      textures[10] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#262930';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 240; i++) {
+          const x = (i * 31) % s;
+          const y = (i * 53) % s;
+          const v = 32 + ((i * 17) % 18);
+          ctx.fillStyle = `rgb(${v},${v + 2},${v + 6})`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(s / 2 - 2, 4, 4, 18);
+        ctx.fillRect(s / 2 - 2, 38, 4, 18);
+      });
+
+      // ID 11: PASTO / CAMPO ABIERTO
+      textures[11] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#2d5a27';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 320; i++) {
+          const x = (i * 23) % s;
+          const y = (i * 41) % s;
+          ctx.fillStyle = (i % 3 === 0) ? '#3f7d34' : ((i % 3 === 1) ? '#1e4620' : '#4a8f3d');
+          ctx.fillRect(x, y, 2, 3);
+        }
+      });
+
+      // ID 12: ARENA DE PLAYA / ORILLA
+      textures[12] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#d6b67c';
+        ctx.fillRect(0, 0, s, s);
+        for (let i = 0; i < 280; i++) {
+          const x = (i * 19) % s;
+          const y = (i * 37) % s;
+          ctx.fillStyle = (i % 2 === 0) ? '#e5c994' : '#bfa065';
+          ctx.fillRect(x, y, 2, 2);
+        }
+      });
+
+      // ID 13: AGUA DEL MAR
+      textures[13] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#0369a1';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#0284c7';
+        for (let y = 0; y < s; y += 8) {
+          ctx.fillRect(0, y, s, 4);
+        }
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.55)';
+        ctx.fillRect(6, 10, 18, 2);
+        ctx.fillRect(34, 28, 22, 2);
+        ctx.fillRect(14, 48, 20, 2);
+      });
+
+      // ID 14: TAPA DE ALCANTARILLA EN LA CIUDAD
+      textures[14] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#262930';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#3f3f46';
+        ctx.beginPath();
+        ctx.arc(s / 2, s / 2, 24, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#18181b';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.fillStyle = '#09090b';
+        for (let y = 18; y <= 44; y += 8) {
+          ctx.fillRect(16, y, 32, 3);
+        }
+      });
+
+      // ID 15: PARED DE ALCANTARILLA (Ladrillo húmedo oscuro con musgo)
+      textures[15] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#1e2923';
+        ctx.fillRect(0, 0, s, s);
+        for (let row = 0; row < 8; row++) {
+          const y = row * 8;
+          const off = (row % 2) * 8;
+          for (let x = -8; x < s; x += 16) {
+            ctx.fillStyle = ((row + x) % 3 === 0) ? '#2b3d33' : '#24302a';
+            ctx.fillRect(x + off + 1, y + 1, 14, 6);
+          }
+        }
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.28)';
+        ctx.fillRect(10, 38, 16, 26);
+        ctx.fillRect(40, 26, 12, 38);
+      });
+
+      // IDs 16..20: RASCACIELOS (>10 PISOS) DE DIFERENTES COLORES
+      const makeSkyscraperTex = (baseCol, trimCol, winCol1, winCol2) => makeTex((ctx, s) => {
+        ctx.fillStyle = baseCol;
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = trimCol;
+        ctx.fillRect(0, 0, 3, s);
+        ctx.fillRect(s - 3, 0, 3, s);
+        // Muchas filas de ventanas pequeñas para simular 12-22 pisos
+        for (let wy = 4; wy < s - 3; wy += 6) {
+          for (let wx = 6; wx < s - 6; wx += 9) {
+            const lit = ((wx * 7 + wy * 13) % 5) !== 0;
+            ctx.fillStyle = lit ? winCol1 : winCol2;
+            ctx.fillRect(wx, wy, 6, 4);
+          }
+        }
+      });
+
+      textures[16] = makeSkyscraperTex('#1e3a5f', '#0f172a', '#bae6fd', '#0f2942'); // Azul cristal
+      textures[17] = makeSkyscraperTex('#5c2626', '#2b1010', '#fde68a', '#3b1515'); // Rojo ladrillo
+      textures[18] = makeSkyscraperTex('#4a3b18', '#261e0a', '#fef08a', '#2e2510'); // Dorado / Ámbar
+      textures[19] = makeSkyscraperTex('#3b1f54', '#1e0f2e', '#f0abfc', '#241236'); // Morado neón
+      textures[20] = makeSkyscraperTex('#334155', '#1e293b', '#e2e8f0', '#0f172a'); // Gris acero
+
+      // ID 21: HELIPUERTO EN LA ORILLA
+      textures[21] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 0, s, s);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(s / 2, s / 2, 26, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(20, 16, 6, 32);
+        ctx.fillRect(38, 16, 6, 32);
+        ctx.fillRect(20, 29, 24, 6);
+      });
+
+      // ID 22: CABAÑA / CASA COLORIDA EN LA OTRA ISLA
+      textures[22] = makeTex((ctx, s) => {
+        ctx.fillStyle = '#0ea5e9';
+        ctx.fillRect(0, 0, s, s);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(0, 0, s, 14);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(10, 22, 16, 16);
+        ctx.fillRect(38, 22, 16, 16);
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(26, 38, 12, 26);
+      });
+
+      return textures;
+    }
+
+    // =========================================================================
+    // 2. GENERADOR DE SPRITES DE ALTA RESOLUCIÓN PARA LOS 3 ENEMIGOS
+    // =========================================================================
+    function createEnemySprites() {
+      const makeSpriteCanvas = (w, h, drawFn) => {
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        const ctx = c.getContext('2d');
+        drawFn(ctx, w, h);
+        return c;
+      };
+
+      // A) PENNYWISE MEJORADO (160x220)
+      const pennywise = makeSpriteCanvas(160, 220, (ctx, w, h) => {
+        const cx = w * 0.45;
+
+        // Sombra en el suelo
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath();
+        ctx.ellipse(cx, h - 10, 34, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Zapatos de payaso grandes y oscuros
+        ctx.fillStyle = '#1f2937';
+        ctx.beginPath();
+        ctx.ellipse(cx - 14, h - 14, 12, 6, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(cx + 14, h - 14, 12, 6, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pantalones bombachos victorianos gris plata
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath();
+        ctx.moveTo(cx - 20, 125);
+        ctx.quadraticCurveTo(cx - 28, 165, cx - 14, h - 18);
+        ctx.lineTo(cx - 4, h - 18);
+        ctx.lineTo(cx, 145);
+        ctx.lineTo(cx + 4, h - 18);
+        ctx.lineTo(cx + 14, h - 18);
+        ctx.quadraticCurveTo(cx + 28, 165, cx + 20, 125);
+        ctx.closePath();
+        ctx.fill();
+
+        // Túnica / casaca victoriana con falda acampanada
+        const coatGrad = ctx.createLinearGradient(cx - 32, 72, cx + 32, 145);
+        coatGrad.addColorStop(0, '#f1f5f9');
+        coatGrad.addColorStop(0.5, '#cbd5e1');
+        coatGrad.addColorStop(1, '#94a3b8');
+        ctx.fillStyle = coatGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 22, 74);
+        ctx.lineTo(cx + 22, 74);
+        ctx.lineTo(cx + 34, 142);
+        ctx.lineTo(cx - 34, 142);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // 3 Pompones rojos brillantes en el pecho
+        for (let i = 0; i < 3; i++) {
+          const py = 92 + i * 16;
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(cx, py, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fca5a5';
+          ctx.beginPath();
+          ctx.arc(cx - 1.5, py - 1.5, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Cuello rizado (gorguera victoriana)
+        ctx.fillStyle = '#f8fafc';
+        for (let a = -3; a <= 3; a++) {
+          ctx.beginPath();
+          ctx.arc(cx + a * 7, 73, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Brazos y guantes blancos con garras
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 11;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 21, 80);
+        ctx.lineTo(cx - 36, 118);
+        ctx.moveTo(cx + 21, 80);
+        ctx.lineTo(cx + 38, 112);
+        ctx.stroke();
+
+        // Cabeza pálida y frente prominente
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(cx, 46, 19, 23, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Cabello naranja rojizo esponjoso a ambos lados
+        ctx.fillStyle = '#c2410c';
+        const tufts = [
+          [-20, 38, 10], [-22, 48, 9], [-16, 28, 9],
+          [20, 38, 10], [22, 48, 9], [16, 28, 9]
+        ];
+        for (const [tx, ty, r] of tufts) {
+          ctx.beginPath();
+          ctx.arc(cx + tx, ty, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Ojos amarillos brillantes y siniestros
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(cx - 7, 44, 3.2, 0, Math.PI * 2);
+        ctx.arc(cx + 7, 44, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(cx - 8, 43, 2, 2);
+        ctx.fillRect(cx + 6, 43, 2, 2);
+
+        // Líneas rojas verticales del maquillaje de Pennywise
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 8, 36);
+        ctx.lineTo(cx - 9, 58);
+        ctx.moveTo(cx + 8, 36);
+        ctx.lineTo(cx + 9, 58);
+        ctx.stroke();
+
+        // Nariz roja
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(cx, 50, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sonrisa macabra con dientes afilados
+        ctx.fillStyle = '#7f1d1d';
+        ctx.beginPath();
+        ctx.arc(cx, 55, 10, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        for (let t = -6; t <= 6; t += 4) {
+          ctx.fillRect(cx + t - 1, 56, 2, 3);
+        }
+
+        // Hilo y GLOBO ROJO FLOTANTE con brillo
+        const bx = cx + 52;
+        const by = 24;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx + 38, 112);
+        ctx.quadraticCurveTo(cx + 48, 70, bx, by + 16);
+        ctx.stroke();
+
+        const bGrad = ctx.createRadialGradient(bx - 5, by - 5, 2, bx, by, 18);
+        bGrad.addColorStop(0, '#fca5a5');
+        bGrad.addColorStop(0.35, '#ef4444');
+        bGrad.addColorStop(1, '#991b1b');
+        ctx.fillStyle = bGrad;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, 14, 17, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // B) JASON VOORHEES (160x220 — Piso 2 y 3)
+      const jason = makeSpriteCanvas(160, 220, (ctx, w, h) => {
+        const cx = w * 0.48;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.48)';
+        ctx.beginPath();
+        ctx.ellipse(cx, h - 10, 36, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Botas pesadas
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(cx - 22, h - 22, 16, 14);
+        ctx.fillRect(cx + 6, h - 22, 16, 14);
+
+        // Pantalones oscuros desgastados
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(cx - 21, 130, 17, 72);
+        ctx.fillRect(cx + 4, 130, 17, 72);
+
+        // Torso ancho y chaqueta verde/marrón oscura desgarrada
+        ctx.fillStyle = '#292524';
+        ctx.fillRect(cx - 31, 66, 62, 70);
+        // Camiseta interior sucia
+        ctx.fillStyle = '#57534e';
+        ctx.fillRect(cx - 12, 68, 24, 64);
+
+        // Brazos robustos
+        ctx.fillStyle = '#292524';
+        ctx.fillRect(cx - 43, 68, 13, 58);
+        ctx.fillRect(cx + 30, 68, 13, 58);
+
+        // Manos pálidas
+        ctx.fillStyle = '#a8a29e';
+        ctx.fillRect(cx - 42, 124, 11, 12);
+        ctx.fillRect(cx + 31, 124, 11, 12);
+
+        // MACHETE ENSANGRENTADO EN SU MANO DERECHA
+        ctx.save();
+        ctx.translate(cx + 37, 130);
+        ctx.rotate(0.28);
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(-3, -4, 7, 14);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-4, 10, 10, 52);
+        ctx.fillStyle = '#991b1b';
+        ctx.fillRect(-4, 42, 10, 20); // sangre en la punta del machete
+        ctx.restore();
+
+        // Cabeza y MÁSCARA DE HOCKEY ICÓNICA
+        ctx.fillStyle = '#44403c';
+        ctx.beginPath();
+        ctx.ellipse(cx, 44, 18, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Máscara blanca amarillenta
+        ctx.fillStyle = '#f5f5f4';
+        ctx.beginPath();
+        ctx.ellipse(cx, 45, 16, 20, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#78716c';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Triángulos rojos de la máscara de Jason
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.moveTo(cx, 30);
+        ctx.lineTo(cx - 5, 37);
+        ctx.lineTo(cx + 5, 37);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(cx - 13, 48);
+        ctx.lineTo(cx - 7, 51);
+        ctx.lineTo(cx - 11, 55);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(cx + 13, 48);
+        ctx.lineTo(cx + 7, 51);
+        ctx.lineTo(cx + 11, 55);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cuencas oscuras de los ojos
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.arc(cx - 6, 43, 3.6, 0, Math.PI * 2);
+        ctx.arc(cx + 6, 43, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Agujeros de ventilación de la máscara
+        for (let row = 0; row < 2; row++) {
+          for (let col = -2; col <= 2; col++) {
+            ctx.fillRect(cx + col * 3.5 - 1, 53 + row * 4, 2, 2);
+          }
+        }
+      });
+
+      // C) MIKE TYSON (160x220 — Piso 3)
+      const tyson = makeSpriteCanvas(160, 220, (ctx, w, h) => {
+        const cx = w * 0.5;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.48)';
+        ctx.beginPath();
+        ctx.ellipse(cx, h - 10, 36, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Botas de boxeo negras
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(cx - 22, h - 24, 15, 16);
+        ctx.fillRect(cx + 7, h - 24, 15, 16);
+
+        // Piernas musculosas
+        ctx.fillStyle = '#5c3824';
+        ctx.fillRect(cx - 20, 148, 14, 52);
+        ctx.fillRect(cx + 6, 148, 14, 52);
+
+        // Pantalones cortos negros de boxeo con franja blanca
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(cx - 26, 118, 52, 34);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(cx - 26, 118, 52, 5);
+
+        // Torso musculoso de peso pesado
+        const skinGrad = ctx.createLinearGradient(cx - 34, 62, cx + 34, 120);
+        skinGrad.addColorStop(0, '#6b422a');
+        skinGrad.addColorStop(0.5, '#52301d');
+        skinGrad.addColorStop(1, '#3d2214');
+        ctx.fillStyle = skinGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 34, 66);
+        ctx.lineTo(cx + 34, 66);
+        ctx.lineTo(cx + 25, 120);
+        ctx.lineTo(cx - 25, 120);
+        ctx.closePath();
+        ctx.fill();
+
+        // Definición pectoral y abdominal
+        ctx.strokeStyle = 'rgba(20, 10, 5, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx, 68);
+        ctx.lineTo(cx, 116);
+        ctx.moveTo(cx - 22, 86);
+        ctx.lineTo(cx + 22, 86);
+        ctx.stroke();
+
+        // Brazos musculosos en guardia de boxeo
+        ctx.strokeStyle = '#5c3824';
+        ctx.lineWidth = 15;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - 32, 72);
+        ctx.lineTo(cx - 42, 102);
+        ctx.lineTo(cx - 22, 92);
+        ctx.moveTo(cx + 32, 72);
+        ctx.lineTo(cx + 42, 102);
+        ctx.lineTo(cx + 22, 92);
+        ctx.stroke();
+
+        // GUANTES DE BOXEO ROJOS BRILLANTES EN GUARDIA
+        for (const gx of [cx - 20, cx + 20]) {
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(gx, 90, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#7f1d1d';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#fca5a5';
+          ctx.beginPath();
+          ctx.arc(gx - 3, 86, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Cuello ancho y cabeza
+        ctx.fillStyle = '#52301d';
+        ctx.fillRect(cx - 11, 56, 22, 14);
+        ctx.beginPath();
+        ctx.ellipse(cx, 42, 16, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Corte de pelo corto
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath();
+        ctx.arc(cx, 36, 15.5, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        // Tatuaje tribal icónico alrededor del ojo izquierdo
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx - 7, 41, 6, 0.6 * Math.PI, 1.7 * Math.PI);
+        ctx.stroke();
+
+        // Ojos intensos y expresión feroz
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - 9, 40, 4, 2.5);
+        ctx.fillRect(cx + 5, 40, 4, 2.5);
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(cx - 8, 40, 2, 2.5);
+        ctx.fillRect(cx + 6, 40, 2, 2.5);
+      });
+
+      // --- COCHES DE DIFERENTES COLORES ---
+      const makeCarSprite = (bodyColor, roofColor) => makeSpriteCanvas(180, 140, (ctx, w, h) => {
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h - 14, 72, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Ruedas
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(20, h - 34, 24, 22);
+        ctx.fillRect(w - 44, h - 34, 24, 22);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(26, h - 28, 12, 10);
+        ctx.fillRect(w - 38, h - 28, 12, 10);
+        // Carrocería
+        ctx.fillStyle = bodyColor;
+        ctx.beginPath();
+        ctx.roundRect(14, h - 68, w - 28, 40, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        // Cabina / Parabrisas
+        ctx.fillStyle = roofColor;
+        ctx.beginPath();
+        ctx.moveTo(40, h - 68);
+        ctx.lineTo(58, h - 102);
+        ctx.lineTo(w - 58, h - 102);
+        ctx.lineTo(w - 40, h - 68);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(54, h - 95, w - 108, 22);
+        // Faros
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(18, h - 54, 18, 10);
+        ctx.fillRect(w - 36, h - 54, 18, 10);
+        // Parrilla
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(w / 2 - 22, h - 52, 44, 14);
+      });
+
+      const car_red = makeCarSprite('#dc2626', '#991b1b');
+      const car_blue = makeCarSprite('#2563eb', '#1e40af');
+      const car_yellow = makeCarSprite('#eab308', '#ca8a04');
+      const car_green = makeCarSprite('#16a34a', '#166534');
+      const car_purple = makeCarSprite('#9333ea', '#6b21a8');
+
+      // --- LOBO (MANADA) ---
+      const wolf = makeSpriteCanvas(140, 120, (ctx, w, h) => {
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h - 10, 42, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Patas
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(36, h - 42, 10, 32);
+        ctx.fillRect(54, h - 40, 10, 30);
+        ctx.fillRect(82, h - 42, 10, 32);
+        ctx.fillRect(96, h - 40, 10, 30);
+        // Cuerpo pelaje gris
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.ellipse(70, h - 54, 38, 18, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Cola
+        ctx.beginPath();
+        ctx.moveTo(104, h - 58);
+        ctx.lineTo(128, h - 42);
+        ctx.lineTo(116, h - 34);
+        ctx.closePath();
+        ctx.fill();
+        // Cabeza y orejas
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(36, h - 68, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(26, h - 80); ctx.lineTo(30, h - 98); ctx.lineTo(38, h - 82); ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(38, h - 80); ctx.lineTo(46, h - 98); ctx.lineTo(50, h - 78); ctx.fill();
+        // Hocico y ojos amarillos
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(14, h - 68, 16, 10);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(28, h - 74, 4, 4);
+        ctx.fillRect(38, h - 74, 4, 4);
+      });
+
+      // --- OSO PARDO ---
+      const bear = makeSpriteCanvas(170, 170, (ctx, w, h) => {
+        ctx.fillStyle = 'rgba(0,0,0,0.4)';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h - 12, 54, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Patas gruesas
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(38, h - 56, 22, 44);
+        ctx.fillRect(w - 60, h - 56, 22, 44);
+        // Torso enorme
+        ctx.fillStyle = '#78350f';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h - 86, 48, 44, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Cabeza
+        ctx.fillStyle = '#5c280a';
+        ctx.beginPath();
+        ctx.arc(w / 2, h - 128, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(w / 2 - 20, h - 148, 8, 0, Math.PI * 2);
+        ctx.arc(w / 2 + 20, h - 148, 8, 0, Math.PI * 2);
+        ctx.fill();
+        // Hocico y ojos
+        ctx.fillStyle = '#b45309';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h - 120, 12, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(w / 2 - 4, h - 125, 8, 5);
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(w / 2 - 12, h - 136, 4, 4);
+        ctx.fillRect(w / 2 + 8, h - 136, 4, 4);
+      });
+
+      // --- AVE VOLANDO ---
+      const bird = makeSpriteCanvas(100, 70, (ctx, w, h) => {
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(12, 34);
+        ctx.quadraticCurveTo(32, 10, 50, 34);
+        ctx.quadraticCurveTo(68, 10, 88, 34);
+        ctx.stroke();
+        ctx.fillStyle = '#334155';
+        ctx.beginPath();
+        ctx.ellipse(50, 36, 10, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(58, 35); ctx.lineTo(66, 37); ctx.lineTo(58, 39); ctx.fill();
+      });
+
+      // --- HELICÓPTERO EN LA ORILLA ---
+      const helicopter = makeSpriteCanvas(220, 160, (ctx, w, h) => {
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.beginPath();
+        ctx.ellipse(w / 2, h - 12, 85, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Patines
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(48, h - 22); ctx.lineTo(172, h - 22);
+        ctx.moveTo(74, h - 42); ctx.lineTo(66, h - 22);
+        ctx.moveTo(146, h - 42); ctx.lineTo(154, h - 22);
+        ctx.stroke();
+        // Cola
+        ctx.fillStyle = '#0284c7';
+        ctx.fillRect(140, h - 78, 66, 14);
+        ctx.fillRect(194, h - 98, 12, 34);
+        // Cabina principal
+        ctx.fillStyle = '#0369a1';
+        ctx.beginPath();
+        ctx.ellipse(98, h - 68, 56, 32, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        // Ventana cabina
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath();
+        ctx.ellipse(72, h - 72, 26, 18, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Rotor superior
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(94, h - 118, 8, 22);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(14, h - 122, 192, 6);
+      });
+
+      // --- ÁRBOL / PALMERA ---
+      const tree = makeSpriteCanvas(140, 200, (ctx, w, h) => {
+        ctx.fillStyle = '#5c3a21';
+        ctx.fillRect(w / 2 - 10, h - 100, 20, 90);
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.arc(w / 2, h - 122, 46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath();
+        ctx.arc(w / 2 - 18, h - 134, 28, 0, Math.PI * 2);
+        ctx.arc(w / 2 + 18, h - 132, 28, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // --- GENTE EN LA OTRA ISLA (DIFERENTES COLORES) ---
+      const makePersonSprite = (shirtColor, hairColor) => makeSpriteCanvas(110, 180, (ctx, w, h) => {
+        const cx = w / 2;
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath();
+        ctx.ellipse(cx, h - 10, 24, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Piernas
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(cx - 14, h - 66, 11, 54);
+        ctx.fillRect(cx + 3, h - 66, 11, 54);
+        // Camisa colorida
+        ctx.fillStyle = shirtColor;
+        ctx.fillRect(cx - 18, h - 122, 36, 56);
+        // Brazos
+        ctx.fillStyle = '#f1c27d';
+        ctx.fillRect(cx - 26, h - 118, 8, 44);
+        ctx.fillRect(cx + 18, h - 118, 8, 44);
+        // Cabeza
+        ctx.beginPath();
+        ctx.arc(cx, h - 140, 16, 0, Math.PI * 2);
+        ctx.fill();
+        // Pelo
+        ctx.fillStyle = hairColor;
+        ctx.fillRect(cx - 16, h - 158, 32, 12);
+        // Sonrisa y ojos
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(cx - 6, h - 142, 3, 3);
+        ctx.fillRect(cx + 3, h - 142, 3, 3);
+        ctx.fillRect(cx - 5, h - 133, 10, 2);
+      });
+
+      const person1 = makePersonSprite('#f43f5e', '#1e293b');
+      const person2 = makePersonSprite('#10b981', '#78350f');
+      const person3 = makePersonSprite('#f59e0b', '#facc15');
+
+      return {
+        pennywise, jason, tyson,
+        car_red, car_blue, car_yellow, car_green, car_purple,
+        wolf, bear, bird, helicopter, tree,
+        person1, person2, person3
+      };
+    }
+
+    // =========================================================================
+    // 3. DISEÑO DE LOS 3 PISOS / ENTORNOS DISTINTOS (28x28)
+    // =========================================================================
+    function createFloorData(floorNum) {
+      // Tipos de celda:
+      // 0 = Piso de concreto transitable
+      // 1 = Pared blanca desgastada
+      // 2 = Pared blanca con grafitis
+      // 3 = Pared blanca con sangre
+      // 4 = Pared blanca rota con agujeros
+      // 5 = Pared blanca con cuchillos/machetes clavados
+      // 6 = Puerta normal cerrada (se abre con E/F)
+      // 7 = Puerta de escalera/salida BLOQUEADA (roja, se abre a las 6:00 AM)
+      // 8 = Puerta de escalera/salida DESBLOQUEADA (verde)
+
+      const m = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(0));
+
+      // Perímetro exterior variando texturas blancas
+      for (let i = 0; i < MAP_SIZE; i++) {
+        m[0][i] = (i % 5 === 0) ? 2 : ((i % 7 === 0) ? 3 : 1);
+        m[MAP_SIZE - 1][i] = (i % 4 === 0) ? 4 : 1;
+        m[i][0] = (i % 6 === 0) ? 5 : 1;
+        m[i][MAP_SIZE - 1] = (i % 5 === 0) ? 3 : 1;
+      }
+
+      const buildRoom = (x0, y0, w, h, wallStyle, doorX, doorY) => {
+        for (let y = y0; y < y0 + h; y++) {
+          for (let x = x0; x < x0 + w; x++) {
+            if (y === y0 || y === y0 + h - 1 || x === x0 || x === x0 + w - 1) {
+              const hash = (x * 7 + y * 13) % 11;
+              if (hash === 0) m[y][x] = 2;
+              else if (hash === 1) m[y][x] = 3;
+              else if (hash === 2) m[y][x] = 4;
+              else if (hash === 3) m[y][x] = 5;
+              else m[y][x] = wallStyle;
+            } else {
+              m[y][x] = 0;
+            }
+          }
+        }
+        if (doorX !== undefined && doorY !== undefined) {
+          m[doorY][doorX] = 6;
+        }
+      };
+
+      if (floorNum === 1) {
+        // PISO 1: PLANTA BAJA — HOSPITAL ABANDONADO Y RECEPCIÓN
+        buildRoom(2, 2, 7, 6, 1, 5, 7);
+        buildRoom(11, 2, 7, 6, 3, 14, 7);
+        buildRoom(20, 2, 6, 7, 2, 20, 5);
+
+        buildRoom(2, 11, 6, 7, 4, 7, 14);
+        // Sala central de enfermería
+        buildRoom(11, 11, 6, 6, 5, 14, 16);
+        buildRoom(20, 12, 6, 6, 1, 20, 15);
+
+        buildRoom(2, 20, 7, 6, 2, 5, 20);
+        buildRoom(19, 20, 7, 6, 3, 22, 20);
+
+        // Puerta de escaleras al Piso 2 (Norte-Centro)
+        m[1][13] = 7;
+        m[1][14] = 7;
+
+        // Puerta Principal de Salida Final (Sur-Centro, se abre al volver del Piso 3)
+        m[MAP_SIZE - 1][13] = 7;
+        m[MAP_SIZE - 1][14] = 7;
+
+        return {
+          map: m,
+          size: MAP_SIZE,
+          isOutdoor: false,
+          name: 'PISO 1 — Hospital Abandonado',
+          playerSpawn: { x: 14.0, y: 23.5, angle: -Math.PI / 2 },
+          upStairTiles: [{ x: 13, y: 1 }, { x: 14, y: 1 }],
+          upStairTarget: { x: 13.5, y: 2.3 },
+          downStairTiles: [],
+          exitTiles: [{ x: 13, y: MAP_SIZE - 1 }, { x: 14, y: MAP_SIZE - 1 }],
+          exitTarget: { x: 13.5, y: MAP_SIZE - 1.7 },
+          pickups: [
+            { id: 'f1_1', x: 4.5, y: 4.5, collected: false },
+            { id: 'f1_2', x: 14.5, y: 4.5, collected: false },
+            { id: 'f1_3', x: 23.0, y: 5.5, collected: false },
+            { id: 'f1_4', x: 4.5, y: 14.5, collected: false },
+            { id: 'f1_5', x: 14.0, y: 13.5, collected: false },
+            { id: 'f1_6', x: 23.0, y: 23.0, collected: false }
+          ]
+        };
+      }
+
+      if (floorNum === 2) {
+        // PISO 2: SEGUNDO PISO — LABORATORIO Y ALA PSIQUIÁTRICA INDUSTRIAL
+        buildRoom(2, 2, 8, 6, 2, 9, 4);
+        buildRoom(18, 2, 8, 6, 5, 18, 4);
+
+        // Pasillo laberíntico de celdas psiquiátricas
+        buildRoom(3, 10, 6, 7, 3, 8, 13);
+        buildRoom(11, 10, 6, 7, 4, 14, 10);
+        m[16][14] = 6; // Doble acceso al laboratorio central
+        buildRoom(19, 10, 6, 7, 2, 19, 13);
+
+        buildRoom(2, 19, 8, 7, 1, 6, 19);
+        buildRoom(18, 19, 8, 7, 5, 21, 19);
+
+        // Escaleras de bajada al Piso 1 (Sur-Centro)
+        m[MAP_SIZE - 1][13] = 7;
+        m[MAP_SIZE - 1][14] = 7;
+
+        // Escaleras de subida al Piso 3 (Norte-Centro)
+        m[1][13] = 7;
+        m[1][14] = 7;
+
+        return {
+          map: m,
+          size: MAP_SIZE,
+          isOutdoor: false,
+          name: 'PISO 2 — Laboratorio Psiquiátrico',
+          playerSpawn: { x: 13.5, y: 24.5, angle: -Math.PI / 2 },
+          upStairTiles: [{ x: 13, y: 1 }, { x: 14, y: 1 }],
+          upStairTarget: { x: 13.5, y: 2.3 },
+          downStairTiles: [{ x: 13, y: MAP_SIZE - 1 }, { x: 14, y: MAP_SIZE - 1 }],
+          downStairTarget: { x: 13.5, y: MAP_SIZE - 2.3 },
+          exitTiles: [],
+          pickups: [
+            { id: 'f2_1', x: 5.5, y: 4.5, collected: false },
+            { id: 'f2_2', x: 22.0, y: 4.5, collected: false },
+            { id: 'f2_3', x: 14.0, y: 13.5, collected: false },
+            { id: 'f2_4', x: 5.5, y: 22.5, collected: false },
+            { id: 'f2_5', x: 22.0, y: 22.5, collected: false }
+          ]
+        };
+      }
+
+      if (floorNum === 3) {
+        // PISO 3: TERCER PISO — ÁTICO / GIMNASIO CLANDESTINO Y ARENA SUPERIOR
+        buildRoom(2, 2, 7, 6, 5, 5, 7);
+        buildRoom(19, 2, 7, 6, 3, 22, 7);
+        buildRoom(2, 20, 7, 6, 2, 5, 20);
+        buildRoom(19, 20, 7, 6, 4, 22, 20);
+
+        // Columnas de la arena central del gimnasio clandestino
+        const pillars = [
+          [10, 10], [17, 10],
+          [10, 17], [17, 17],
+          [13, 13], [14, 14]
+        ];
+        for (const [px, py] of pillars) {
+          m[py][px] = (px + py) % 2 === 0 ? 5 : 3;
+        }
+
+        // Escaleras de bajada al Piso 2 (Sur-Centro)
+        m[MAP_SIZE - 1][13] = 7;
+        m[MAP_SIZE - 1][14] = 7;
+
+        return {
+          map: m,
+          size: MAP_SIZE,
+          isOutdoor: false,
+          name: 'PISO 3 — Ático y Arena Clandestina',
+          playerSpawn: { x: 13.5, y: 24.5, angle: -Math.PI / 2 },
+          upStairTiles: [],
+          downStairTiles: [{ x: 13, y: MAP_SIZE - 1 }, { x: 14, y: MAP_SIZE - 1 }],
+          downStairTarget: { x: 13.5, y: MAP_SIZE - 2.3 },
+          exitTiles: [],
+          pickups: [
+            { id: 'f3_1', x: 5.0, y: 4.5, collected: false },
+            { id: 'f3_2', x: 22.5, y: 4.5, collected: false },
+            { id: 'f3_3', x: 5.0, y: 23.0, collected: false },
+            { id: 'f3_4', x: 22.5, y: 23.0, collected: false },
+            { id: 'f3_5', x: 13.5, y: 11.5, collected: false }
+          ]
+        };
+      }
+
+      // =======================================================================
+      // PISO 0: CAMPO ABIERTO, CIUDAD CON RASCACIELOS (>10 PISOS), ALCANTARILLAS Y MAR
+      // =======================================================================
+      if (floorNum === 0) {
+        const S = 56;
+        const wm = Array.from({ length: S }, () => Array(S).fill(0));
+        const fm = Array.from({ length: S }, () => Array(S).fill(11)); // Pasto por defecto
+        const hm = Array.from({ length: S }, () => Array(S).fill(1.0));
+
+        // Borde oeste/norte/sur con muro/roca baja o valla, este es el MAR
+        for (let i = 0; i < S; i++) {
+          wm[0][i] = 20; hm[0][i] = 1.6;
+          wm[S - 1][i] = 20; hm[S - 1][i] = 1.6;
+          wm[i][0] = 20; hm[i][0] = 1.6;
+          // Límite profundo del mar al este
+          wm[i][S - 1] = 13; hm[i][S - 1] = 0.25;
+        }
+
+        // Playas y Mar en el Este (x >= 42 arena, x >= 47 mar)
+        for (let y = 1; y < S - 1; y++) {
+          for (let x = 42; x < S - 1; x++) {
+            fm[y][x] = x >= 47 ? 13 : 12;
+          }
+        }
+
+        // Avenidas asfaltadas de la ciudad (x = 4..34, y = 10..44)
+        for (let y = 1; y < S - 1; y++) {
+          for (let x = 4; x <= 38; x++) {
+            if ((x >= 10 && x <= 13) || (x >= 22 && x <= 25) || (x >= 34 && x <= 37)) {
+              fm[y][x] = 10;
+            }
+          }
+        }
+        for (let x = 4; x <= 42; x++) {
+          for (let y = 1; y < S - 1; y++) {
+            if ((y >= 12 && y <= 14) || (y >= 26 && y <= 29) || (y >= 40 && y <= 42)) {
+              fm[y][x] = 10;
+            }
+          }
+        }
+
+        // Helipuerto en la orilla del mar (x=43..45, y=27..29)
+        for (let y = 27; y <= 29; y++) {
+          for (let x = 43; x <= 45; x++) {
+            fm[y][x] = 21;
+          }
+        }
+
+        // Edificios de diferentes tamaños y MÁS DE 10 PISOS cada uno (12 a 24 pisos)
+        const addSkyscraper = (x0, y0, w, h, texId, heightScale) => {
+          for (let y = y0; y < y0 + h; y++) {
+            for (let x = x0; x < x0 + w; x++) {
+              wm[y][x] = texId;
+              hm[y][x] = heightScale;
+            }
+          }
+        };
+
+        // Manzana 1 (Edificio del Hospital / Salida Piso 1)
+        addSkyscraper(4, 16, 5, 8, 16, 3.2);  // 12 pisos azul
+        addSkyscraper(4, 31, 5, 7, 17, 4.0);  // 16 pisos rojo
+        addSkyscraper(15, 16, 6, 8, 18, 4.6); // 18 pisos dorado
+        addSkyscraper(15, 31, 6, 7, 19, 3.6); // 14 pisos morado neón
+        addSkyscraper(27, 16, 6, 8, 20, 5.4); // 22 pisos gris acero
+        addSkyscraper(27, 31, 6, 7, 16, 4.2); // 16 pisos azul
+        addSkyscraper(15, 4, 6, 6, 17, 3.4);  // 13 pisos rojo
+        addSkyscraper(27, 4, 6, 6, 18, 4.8);  // 19 pisos dorado
+
+        // Alcantarillas en las calles de la ciudad
+        const sewerPortals = [
+          { x: 11.5, y: 27.5, tx: 11, ty: 27 },
+          { x: 23.5, y: 13.5, tx: 23, ty: 13 },
+          { x: 35.5, y: 41.5, tx: 35, ty: 41 }
+        ];
+        for (const sp of sewerPortals) {
+          fm[sp.ty][sp.tx] = 14;
+        }
+
+        // Coches estacionados de diferentes colores
+        const cars = [
+          { id: 'c1', x: 12.2, y: 24.0, angle: 0, sprite: 'car_red', colorName: 'Rojo' },
+          { id: 'c2', x: 24.0, y: 27.5, angle: Math.PI / 2, sprite: 'car_blue', colorName: 'Azul' },
+          { id: 'c3', x: 35.5, y: 26.5, angle: 0, sprite: 'car_yellow', colorName: 'Amarillo' },
+          { id: 'c4', x: 11.5, y: 41.0, angle: -Math.PI / 2, sprite: 'car_green', colorName: 'Verde' },
+          { id: 'c5', x: 23.5, y: 41.5, angle: 0, sprite: 'car_purple', colorName: 'Morado' }
+        ];
+
+        // Árboles en el campo abierto (norte, sur y borde del bosque)
+        const trees = [
+          { x: 6.5, y: 6.5 }, { x: 8.5, y: 4.5 }, { x: 5.5, y: 9.5 },
+          { x: 7.5, y: 46.5 }, { x: 14.5, y: 48.5 }, { x: 20.5, y: 46.5 },
+          { x: 29.5, y: 49.5 }, { x: 36.5, y: 47.5 }, { x: 40.5, y: 18.5 },
+          { x: 40.5, y: 34.5 }, { x: 43.0, y: 12.5 }, { x: 43.0, y: 44.5 }
+        ];
+
+        // Animales: Aves, Osos y Manada de Lobos (pueden comerse a Pennywise)
+        const animals = [
+          // Manada de lobos en campo abierto sur/este
+          { id: 'w1', kind: 'wolf', name: 'Lobo Alfa', x: 18.0, y: 48.0, speed: 3.4, animTime: 0, attackCooldown: 0 },
+          { id: 'w2', kind: 'wolf', name: 'Lobo', x: 19.8, y: 49.2, speed: 3.3, animTime: 0.7, attackCooldown: 0 },
+          { id: 'w3', kind: 'wolf', name: 'Lobo', x: 16.5, y: 49.5, speed: 3.2, animTime: 1.3, attackCooldown: 0 },
+          { id: 'w4', kind: 'wolf', name: 'Lobo', x: 39.5, y: 20.5, speed: 3.3, animTime: 2.1, attackCooldown: 0 },
+          // Osos pardos
+          { id: 'b1', kind: 'bear', name: 'Oso Pardo', x: 7.5, y: 48.5, speed: 2.5, animTime: 0.4, attackCooldown: 0 },
+          { id: 'b2', kind: 'bear', name: 'Oso Grizzly', x: 39.5, y: 36.5, speed: 2.6, animTime: 1.8, attackCooldown: 0 },
+          // Aves volando sobre el campo y la costa
+          { id: 'av1', kind: 'bird', name: 'Ave', x: 16.0, y: 22.0, zOffset: 0.75, speed: 3.8, angle: 0.4, animTime: 0 },
+          { id: 'av2', kind: 'bird', name: 'Ave', x: 32.0, y: 15.0, zOffset: 0.85, speed: 4.1, angle: 1.7, animTime: 1.1 },
+          { id: 'av3', kind: 'bird', name: 'Gaviota', x: 45.0, y: 25.0, zOffset: 0.8, speed: 3.5, angle: 2.5, animTime: 2.2 },
+          { id: 'av4', kind: 'bird', name: 'Gaviota', x: 47.0, y: 32.0, zOffset: 0.9, speed: 3.9, angle: 0.9, animTime: 0.6 }
+        ];
+
+        return {
+          map: wm,
+          floorMap: fm,
+          heightMap: hm,
+          size: S,
+          isOutdoor: true,
+          name: 'MUNDO ABIERTO — Ciudad, Campo, Alcantarillas y Mar',
+          playerSpawn: { x: 11.5, y: 28.0, angle: 0 },
+          upStairTiles: [],
+          downStairTiles: [],
+          exitTiles: [],
+          sewerPortals,
+          cars,
+          animals,
+          trees,
+          helicopter: { x: 44.5, y: 28.5 },
+          pickups: [
+            { id: 'ow_1', x: 11.5, y: 13.5, collected: false },
+            { id: 'ow_2', x: 24.5, y: 27.5, collected: false },
+            { id: 'ow_3', x: 35.5, y: 13.5, collected: false },
+            { id: 'ow_4', x: 42.5, y: 28.5, collected: false }
+          ]
+        };
+      }
+
+      // =======================================================================
+      // PISO -1: ALCANTARILLAS DE LA CIUDAD
+      // =======================================================================
+      if (floorNum === -1) {
+        const S = 28;
+        const sm = Array.from({ length: S }, () => Array(S).fill(15));
+        const fm = Array.from({ length: S }, () => Array(S).fill(13)); // Agua oscura en alcantarillas
+
+        // Túneles en cruz y pasillos laterales
+        for (let i = 2; i < S - 2; i++) {
+          sm[13][i] = 0; sm[14][i] = 0;
+          sm[i][13] = 0; sm[i][14] = 0;
+          sm[5][i] = 0; sm[22][i] = 0;
+          sm[i][5] = 0; sm[i][22] = 0;
+        }
+        // Cámara central de Pennywise
+        for (let y = 10; y <= 17; y++) {
+          for (let x = 10; x <= 17; x++) {
+            sm[y][x] = 0;
+          }
+        }
+        // Salida de vuelta a la ciudad (verde)
+        sm[2][13] = 8;
+        sm[2][14] = 8;
+
+        return {
+          map: sm,
+          floorMap: fm,
+          size: S,
+          isOutdoor: false,
+          isSewer: true,
+          name: 'ALCANTARILLAS DE LA CIUDAD',
+          playerSpawn: { x: 13.5, y: 4.5, angle: Math.PI / 2 },
+          upStairTiles: [{ x: 13, y: 2 }, { x: 14, y: 2 }],
+          downStairTiles: [],
+          exitTiles: [],
+          pickups: [
+            { id: 'sw_1', x: 5.5, y: 5.5, collected: false },
+            { id: 'sw_2', x: 22.5, y: 22.5, collected: false },
+            { id: 'sw_3', x: 13.5, y: 13.5, collected: false }
+          ]
+        };
+      }
+
+      // =======================================================================
+      // PISO 4: LA OTRA ISLA A 100 KM (CON GENTE Y RÉCORD DE DÍAS)
+      // =======================================================================
+      const S = 32;
+      const im = Array.from({ length: S }, () => Array(S).fill(0));
+      const fm = Array.from({ length: S }, () => Array(S).fill(11));
+      const hm = Array.from({ length: S }, () => Array(S).fill(1.0));
+
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const edge = x <= 2 || y <= 2 || x >= S - 3 || y >= S - 3;
+          const beach = x <= 5 || y <= 5 || x >= S - 6 || y >= S - 6;
+          if (edge) fm[y][x] = 13; // Mar rodeando la isla
+          else if (beach) fm[y][x] = 12; // Arena
+          if (x === 0 || y === 0 || x === S - 1 || y === S - 1) {
+            im[y][x] = 13; hm[y][x] = 0.25;
+          }
+        }
+      }
+
+      // Cabañas y edificios coloridos en la isla
+      const addIslandBuilding = (x0, y0, texId, hScale) => {
+        for (let y = y0; y < y0 + 3; y++) {
+          for (let x = x0; x < x0 + 3; x++) {
+            im[y][x] = texId;
+            hm[y][x] = hScale;
+          }
+        }
+      };
+      addIslandBuilding(10, 10, 22, 1.4);
+      addIslandBuilding(19, 10, 18, 2.2);
+      addIslandBuilding(10, 19, 16, 2.0);
+      addIslandBuilding(19, 19, 22, 1.4);
+      fm[16][6] = 21; // Helipuerto de llegada en la isla
+
+      const npcs = [
+        { name: 'Habitante Elena', x: 14.5, y: 14.5, sprite: 'person1', angle: 0.4, animTime: 0 },
+        { name: 'Superviviente Mateo', x: 17.5, y: 15.5, sprite: 'person2', angle: 2.1, animTime: 1.0 },
+        { name: 'Piloto Sofía', x: 13.0, y: 17.5, sprite: 'person3', angle: -1.1, animTime: 2.0 },
+        { name: 'Habitante Lucas', x: 16.0, y: 12.0, sprite: 'person1', angle: 1.4, animTime: 0.5 }
+      ];
+
+      const trees = [
+        { x: 7.5, y: 8.5 }, { x: 24.5, y: 8.5 },
+        { x: 7.5, y: 23.5 }, { x: 24.5, y: 23.5 },
+        { x: 15.5, y: 7.5 }, { x: 15.5, y: 24.5 }
+      ];
+
+      const animals = [
+        { id: 'ia1', kind: 'bird', name: 'Guacamayo', x: 15.0, y: 15.0, zOffset: 0.85, speed: 3.2, angle: 0.5, animTime: 0 },
+        { id: 'ia2', kind: 'bird', name: 'Gaviota', x: 9.0, y: 18.0, zOffset: 0.8, speed: 3.5, angle: 2.0, animTime: 1.2 }
+      ];
+
+      return {
+        map: im,
+        floorMap: fm,
+        heightMap: hm,
+        size: S,
+        isOutdoor: true,
+        isIsland: true,
+        name: 'LA OTRA ISLA (100 km) — Refugio con Gente',
+        playerSpawn: { x: 7.5, y: 16.0, angle: 0 },
+        upStairTiles: [],
+        downStairTiles: [],
+        exitTiles: [],
+        helicopter: { x: 6.5, y: 16.5 },
+        npcs,
+        trees,
+        animals,
+        pickups: [
+          { id: 'is_1', x: 15.5, y: 15.5, collected: false }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // 4. SISTEMA DE AUDIO PROCEDURAL (Web Audio API)
+    // =========================================================================
+    class HorrorAudio {
+      constructor() {
+        this.ctx = null;
+        this.droneGain = null;
+      }
+      init() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        this.ctx = new AudioCtx();
+
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        this.droneGain = this.ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc1.frequency.value = 38;
+        osc2.type = 'triangle';
+        osc2.frequency.value = 57.5;
+
+        filter.type = 'lowpass';
+        filter.frequency.value = 140;
+        this.droneGain.gain.value = 0.035;
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(this.droneGain);
+        this.droneGain.connect(this.ctx.destination);
+
+        osc1.start();
+        osc2.start();
+      }
+      setAtmosphereIntensity(danger) {
+        if (!this.ctx || !this.droneGain) return;
+        this.droneGain.gain.setTargetAtTime(0.035 + danger * 0.12, this.ctx.currentTime, 0.15);
+      }
+      playStep(isRunning) {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isRunning ? 105 : 76, now);
+        osc.frequency.exponentialRampToValueAtTime(32, now + 0.08);
+        gain.gain.setValueAtTime(isRunning ? 0.08 : 0.045, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.095);
+      }
+      playSlash() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.14);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.35));
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1450, now);
+        filter.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+      playDoor() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.linearRampToValueAtTime(92, now + 0.16);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+      playPickup() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(660, now + 0.07);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      }
+      playHurt() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(215, now);
+        osc.frequency.exponentialRampToValueAtTime(52, now + 0.28);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      }
+      playAlarm6AM() {
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now + i * 0.14);
+          gain.gain.setValueAtTime(0.14, now + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.45);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.14);
+          osc.stop(now + i * 0.14 + 0.48);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 5. ESCENA PRINCIPAL PHASER 3 (RAYCASTER + 3 PISOS + 3 ENEMIGOS + ESCAPE)
+    // =========================================================================
+    class HorrorGameScene extends Phaser.Scene {
+      constructor() {
+        super('HorrorGameScene');
+        this.audio = new HorrorAudio();
+        this.texturesData = createProceduralTextures();
+        this.enemySprites = createEnemySprites();
+      }
+
+      init() {
+        // Estado persistente de los pisos y mundos durante la partida
+        this.floors = {
+          '-1': createFloorData(-1),
+          0: createFloorData(0),
+          1: createFloorData(1),
+          2: createFloorData(2),
+          3: createFloorData(3),
+          4: createFloorData(4)
+        };
+
+        const startOpen = GameSettings.startMode === 'openworld';
+        this.currentFloor = startOpen ? 0 : 1;
+        this.escapePhase = startOpen;
+        this.floorNightSurvived = { 1: startOpen, 2: startOpen, 3: startOpen };
+
+        const spawn = this.floors[this.currentFloor].playerSpawn;
+        this.player = {
+          x: spawn.x,
+          y: spawn.y,
+          angle: spawn.angle,
+          hp: 100,
+          maxHp: 100,
+          stamina: 100,
+          maxStamina: 100,
+          staminaExhausted: false,
+          bandages: startOpen ? 4 : 2,
+          walkSpeed: 3.1,
+          runSpeed: 5.5,
+          stepTimer: 0,
+          slashTimer: 0,
+          slashCooldown: 0,
+          hurtFlash: 0,
+          bobPhase: 0
+        };
+
+        this.inVehicle = null; // coche actual si está manejando
+        this.vehicleSpeed = 0;
+        this.heliFlight = { active: false, km: 0, targetFloor: 4 };
+        this.daysSurvived = 1;
+        this.bestDays = parseInt(localStorage.getItem('pennywise_best_days') || '1', 10) || 1;
+        this.worldDayTimer = 0;
+        this.pennywiseEatenTimer = 0;
+
+        this.nightElapsedSec = 0; // 00:00 AM -> 06:00 AM
+        this.isPaused = false;
+        this.gameOver = false;
+        this.victory = false;
+
+        this.enemies = [];
+        this.setupEnemiesForFloor(this.currentFloor);
+
+        this.statusMessage = startOpen
+          ? 'MUNDO ABIERTO: Explora la ciudad, maneja coches, entra a alcantarillas o ve al helicóptero en el mar (Este).'
+          : 'PISO 1: Sobrevive hasta las 6:00 AM. ¡Pennywise te acecha!';
+        this.statusTimer = 6.0;
+        this.screenShake = 0;
+        this.zBuffer = new Float32Array(RAY_W);
+      }
+
+      getActiveFloor() {
+        return this.floors[this.currentFloor];
+      }
+
+      setupEnemiesForFloor(floorNum) {
+        this.enemies = [];
+
+        if (floorNum === 4) {
+          // La Otra Isla a 100 km es un refugio seguro con gente
+          return;
+        }
+
+        if (floorNum === 0) {
+          // Mundo Abierto: Pennywise sale de las alcantarillas + Jason con Mike Tyson
+          this.enemies.push({
+            type: 'pennywise',
+            name: 'Pennywise',
+            x: 23.5,
+            y: 13.5,
+            spawnX: 11.5,
+            spawnY: 27.5,
+            hp: 120,
+            maxHp: 120,
+            speed: 2.9,
+            damage: 20,
+            attackRange: 1.35,
+            attackCooldown: 0,
+            animTime: 0,
+            stunTimer: 0
+          });
+          this.enemies.push({
+            type: 'jason',
+            name: 'Jason (con Mike Tyson)',
+            x: 29.0,
+            y: 28.0,
+            spawnX: 29.0,
+            spawnY: 28.0,
+            hp: 180,
+            maxHp: 180,
+            speed: 2.55,
+            damage: 28,
+            attackRange: 1.45,
+            attackCooldown: 0,
+            animTime: 0.8,
+            stunTimer: 0
+          });
+          this.enemies.push({
+            type: 'tyson',
+            name: 'Mike Tyson (con Jason)',
+            x: 30.5,
+            y: 29.0,
+            spawnX: 30.5,
+            spawnY: 29.0,
+            hp: 160,
+            maxHp: 160,
+            speed: 3.3,
+            damage: 25,
+            attackRange: 1.35,
+            attackCooldown: 0,
+            animTime: 1.6,
+            stunTimer: 0
+          });
+          return;
+        }
+
+        if (floorNum === -1) {
+          // Alcantarillas: Pennywise en su guarida
+          this.enemies.push({
+            type: 'pennywise',
+            name: 'Pennywise (Alcantarillas)',
+            x: 13.5,
+            y: 14.5,
+            spawnX: 13.5,
+            spawnY: 14.5,
+            hp: 140,
+            maxHp: 140,
+            speed: 2.85,
+            damage: 22,
+            attackRange: 1.35,
+            attackCooldown: 0,
+            animTime: 0,
+            stunTimer: 0
+          });
+          return;
+        }
+
+        // En pisos 1, 2 y 3 está Pennywise
+        this.enemies.push({
+          type: 'pennywise',
+          name: 'Pennywise',
+          x: 14.0,
+          y: 4.5,
+          spawnX: 14.0,
+          spawnY: 4.5,
+          hp: 110,
+          maxHp: 110,
+          speed: floorNum === 1 ? 2.55 : 2.8,
+          damage: 20,
+          attackRange: 1.25,
+          attackCooldown: 0,
+          animTime: 0,
+          stunTimer: 0
+        });
+
+        // En Piso 2 y Piso 3 se une Jason Voorhees
+        if (floorNum >= 2) {
+          this.enemies.push({
+            type: 'jason',
+            name: 'Jason Voorhees',
+            x: 5.5,
+            y: 4.5,
+            spawnX: 5.5,
+            spawnY: 4.5,
+            hp: 165,
+            maxHp: 165,
+            speed: 2.35,
+            damage: 30,
+            attackRange: 1.4,
+            attackCooldown: 0,
+            animTime: 1.2,
+            stunTimer: 0
+          });
+        }
+
+        // En Piso 3 se une Mike Tyson
+        if (floorNum === 3) {
+          this.enemies.push({
+            type: 'tyson',
+            name: 'Mike Tyson',
+            x: 22.5,
+            y: 4.5,
+            spawnX: 22.5,
+            spawnY: 4.5,
+            hp: 145,
+            maxHp: 145,
+            speed: 3.35,
+            damage: 26,
+            attackRange: 1.3,
+            attackCooldown: 0,
+            animTime: 2.4,
+            dodgePhase: 0,
+            stunTimer: 0
+          });
+        }
+      }
+
+      create() {
+        this.rayCanvas = document.createElement('canvas');
+        this.rayCanvas.width = RAY_W;
+        this.rayCanvas.height = RAY_H;
+        this.rayCtx = this.rayCanvas.getContext('2d');
+        this.rayImage = this.rayCtx.createImageData(RAY_W, RAY_H);
+
+        if (this.textures.exists('rayView')) {
+          this.textures.remove('rayView');
+        }
+        this.textures.addCanvas('rayView', this.rayCanvas);
+        this.viewSprite = this.add.image(VIEW_W / 2, VIEW_H / 2, 'rayView')
+          .setDisplaySize(VIEW_W, VIEW_H)
+          .setDepth(1);
+
+        // Render inicial estático de fondo para el menú
+        this.renderRaycaster(0);
+
+        this.hudGraphics = this.add.graphics().setDepth(5);
+
+        // HUD Superior Izquierdo: Piso, Hora y Objetivo
+        this.hudFloorText = this.add.text(24, 16, '', {
+          fontSize: '20px', fontStyle: 'bold', fill: '#f8fafc',
+          stroke: '#000000', strokeThickness: 4
+        }).setDepth(10);
+
+        this.hudClockText = this.add.text(24, 42, '', {
+          fontSize: '18px', fontStyle: 'bold', fill: '#fca5a5',
+          stroke: '#000000', strokeThickness: 4
+        }).setDepth(10);
+
+        this.hudObjectiveText = this.add.text(24, 68, '', {
+          fontSize: '15px', fontStyle: 'bold', fill: '#fde047',
+          stroke: '#000000', strokeThickness: 3
+        }).setDepth(10);
+
+        // Radar / Brújula direccional hacia puerta desbloqueada
+        this.hudCompassText = this.add.text(VIEW_W / 2, 24, '', {
+          fontSize: '16px', fontStyle: 'bold', fill: '#4ade80',
+          stroke: '#000000', strokeThickness: 4, align: 'center'
+        }).setOrigin(0.5, 0).setDepth(10);
+
+        // Mensajes centrales
+        this.hudPromptText = this.add.text(VIEW_W / 2, VIEW_H - 115, '', {
+          fontSize: '18px', fontStyle: 'bold', fill: '#fef08a',
+          stroke: '#000000', strokeThickness: 4, align: 'center'
+        }).setOrigin(0.5).setDepth(10);
+
+        this.hudBannerText = this.add.text(VIEW_W / 2, 108, '', {
+          fontSize: '18px', fontStyle: 'bold', fill: '#f87171',
+          stroke: '#000000', strokeThickness: 4, align: 'center'
+        }).setOrigin(0.5).setDepth(10);
+
+        // Etiquetas inferiores de Vida, Estamina y Vendajes
+        this.hpLabel = this.add.text(276, VIEW_H - 74, '', {
+          fontSize: '15px', fontStyle: 'bold', fill: '#fca5a5', stroke: '#000', strokeThickness: 3
+        }).setDepth(10);
+
+        this.stamLabel = this.add.text(276, VIEW_H - 44, '', {
+          fontSize: '15px', fontStyle: 'bold', fill: '#bae6fd', stroke: '#000', strokeThickness: 3
+        }).setDepth(10);
+
+        this.bandageLabel = this.add.text(VIEW_W - 280, VIEW_H - 58, '', {
+          fontSize: '17px', fontStyle: 'bold', fill: '#fef08a', stroke: '#000', strokeThickness: 3
+        }).setDepth(10);
+
+        this.endContainer = this.add.container(VIEW_W / 2, VIEW_H / 2).setDepth(20).setVisible(false);
+
+        // Controles
+        this.cursors = this.input.keyboard.createCursorKeys();
+        this.keys = this.input.keyboard.addKeys({
+          W: Phaser.Input.Keyboard.KeyCodes.W,
+          A: Phaser.Input.Keyboard.KeyCodes.A,
+          S: Phaser.Input.Keyboard.KeyCodes.S,
+          D: Phaser.Input.Keyboard.KeyCodes.D,
+          Q: Phaser.Input.Keyboard.KeyCodes.Q,
+          E: Phaser.Input.Keyboard.KeyCodes.E,
+          F: Phaser.Input.Keyboard.KeyCodes.F,
+          SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+          SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
+          LEFT: Phaser.Input.Keyboard.KeyCodes.LEFT,
+          RIGHT: Phaser.Input.Keyboard.KeyCodes.RIGHT
+        });
+
+        this.input.on('pointerdown', (pointer) => {
+          if (!GameSettings.started || this.gameOver || this.victory || this.isPaused) return;
+          this.audio.init();
+          if (!this.input.mouse.locked && this.input.mouse.requestPointerLock) {
+            try { this.input.mouse.requestPointerLock(); } catch (_) {}
+          }
+          if (pointer.leftButtonDown()) {
+            this.attackWithKnife();
+          }
+        });
+
+        this.input.on('pointermove', (pointer) => {
+          if (!GameSettings.started || this.gameOver || this.victory || this.isPaused) return;
+          if (this.input.mouse.locked) {
+            this.player.angle += pointer.movementX * 0.0024;
+          } else if (pointer.isDown) {
+            this.player.angle += pointer.movementX * 0.0034;
+          }
+        });
+
+        this.input.keyboard.on('keydown-ESC', () => {
+          if (!GameSettings.started || this.gameOver || this.victory) return;
+          this.togglePause();
+        });
+
+        this.input.keyboard.on('keydown-F', () => {
+          if (!GameSettings.started || this.gameOver || this.victory || this.isPaused) return;
+          this.audio.init();
+          this.handleInteractOrBandage();
+        });
+
+        this.input.keyboard.on('keydown-E', () => {
+          if (!GameSettings.started || this.gameOver || this.victory || this.isPaused) return;
+          this.audio.init();
+          this.handleInteractOrBandage();
+        });
+
+        this.input.keyboard.on('keydown-SPACE', () => {
+          if (!GameSettings.started || this.gameOver || this.victory || this.isPaused) return;
+          this.audio.init();
+          this.attackWithKnife();
+        });
+
+        this.input.keyboard.on('keydown-T', () => {
+          if (!GameSettings.started || this.gameOver || this.victory) return;
+          this.advanceOneHour();
+        });
+
+        this.input.keyboard.on('keydown-R', () => {
+          if (this.gameOver || this.victory) {
+            this.returnToMainMenu();
+          }
+        });
+      }
+
+      advanceOneHour() {
+        const secPerHour = REAL_SEC_PER_NIGHT / (NIGHT_END_HOUR - NIGHT_START_HOUR);
+        this.nightElapsedSec = Math.min(REAL_SEC_PER_NIGHT, this.nightElapsedSec + secPerHour);
+        this.showBanner('Reloj adelantado +1 hora');
+      }
+
+      togglePause(forceState) {
+        this.isPaused = (forceState !== undefined) ? forceState : !this.isPaused;
+        const pauseEl = document.getElementById('pause-overlay');
+        if (pauseEl) {
+          pauseEl.style.display = this.isPaused ? 'flex' : 'none';
+        }
+        if (this.isPaused && document.pointerLockElement) {
+          try { document.exitPointerLock(); } catch (_) {}
+        }
+        // Re-renderizar con el nuevo brillo si se ajustó en pausa
+        this.renderRaycaster(performance.now());
+      }
+
+      returnToMainMenu() {
+        GameSettings.started = false;
+        this.isPaused = false;
+        const pauseEl = document.getElementById('pause-overlay');
+        if (pauseEl) pauseEl.style.display = 'none';
+        const menuEl = document.getElementById('main-menu');
+        if (menuEl) menuEl.style.display = 'flex';
+        if (document.pointerLockElement) {
+          try { document.exitPointerLock(); } catch (_) {}
+        }
+        this.scene.restart();
+      }
+
+      showBanner(msg, duration = 3.6) {
+        this.statusMessage = msg;
+        this.statusTimer = duration;
+      }
+
+      getCurrentHour() {
+        if (this.floorNightSurvived[this.currentFloor] || this.escapePhase) {
+          return 6.0;
+        }
+        const frac = Math.min(1, this.nightElapsedSec / REAL_SEC_PER_NIGHT);
+        return NIGHT_START_HOUR + frac * (NIGHT_END_HOUR - NIGHT_START_HOUR);
+      }
+
+      formatClock() {
+        const h = this.getCurrentHour();
+        const hh = Math.floor(h);
+        const mm = Math.floor((h - hh) * 60);
+        return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} AM`;
+      }
+
+      isSolidTile(tx, ty) {
+        const floorObj = this.getActiveFloor();
+        const S = floorObj.size || MAP_SIZE;
+        if (tx < 0 || ty < 0 || tx >= S || ty >= S) return true;
+        return floorObj.map[ty][tx] !== 0;
+      }
+
+      canMoveTo(x, y, radius = 0.24) {
+        const offsets = [
+          [-radius, -radius], [radius, -radius],
+          [-radius, radius], [radius, radius]
+        ];
+        for (const [ox, oy] of offsets) {
+          if (this.isSolidTile(Math.floor(x + ox), Math.floor(y + oy))) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      // =========================================================================
+      // BUCLE PRINCIPAL (SOLO CORRE SI GameSettings.started === true)
+      // =========================================================================
+      update(time, delta) {
+        // PROTECCIÓN CRÍTICA: Mientras el menú principal esté abierto, NO actualizar enemigos ni daño
+        if (!GameSettings.started) {
+          return;
+        }
+
+        if (this.isPaused || this.gameOver || this.victory) {
+          this.renderRaycaster(time);
+          this.renderHud();
+          return;
+        }
+
+        const dt = Math.min(delta / 1000, 0.05);
+
+        // Vuelo en helicóptero hacia la Otra Isla (100 km)
+        if (this.heliFlight.active) {
+          this.heliFlight.km += dt * 32; // ~3.1 segundos para recorrer 100 km sobre el mar
+          if (this.heliFlight.km >= 100) {
+            this.heliFlight.active = false;
+            this.heliFlight.km = 100;
+            this.changeFloor(this.heliFlight.targetFloor, 'heli');
+          }
+          this.renderRaycaster(time);
+          this.renderHud();
+          return;
+        }
+
+        // Avance del reloj nocturno hasta las 6:00 AM en pisos 1..3
+        if (this.currentFloor >= 1 && this.currentFloor <= 3 && !this.floorNightSurvived[this.currentFloor] && !this.escapePhase) {
+          this.nightElapsedSec += dt;
+          if (this.nightElapsedSec >= REAL_SEC_PER_NIGHT) {
+            this.nightElapsedSec = REAL_SEC_PER_NIGHT;
+            this.onReach6AM();
+          }
+        }
+
+        // Ciclo de días en Mundo Abierto / Otra Isla para Récord de Días
+        if (this.currentFloor === 0 || this.currentFloor === 4) {
+          this.worldDayTimer += dt;
+          if (this.worldDayTimer >= 45) {
+            this.worldDayTimer -= 45;
+            this.daysSurvived += 1;
+            if (this.daysSurvived > this.bestDays) {
+              this.bestDays = this.daysSurvived;
+              try { localStorage.setItem('pennywise_best_days', String(this.bestDays)); } catch (_) {}
+            }
+            this.showBanner(`¡Nuevo día! Día ${this.daysSurvived} (Récord: ${this.bestDays} días)`, 4.0);
+          }
+        }
+
+        this.updatePlayer(dt);
+        this.updateAnimals(dt);
+        this.updateEnemies(dt);
+        this.checkAutoTransitionPortals();
+
+        if (this.statusTimer > 0) {
+          this.statusTimer -= dt;
+          if (this.statusTimer <= 0) this.statusMessage = '';
+        }
+        if (this.screenShake > 0) this.screenShake = Math.max(0, this.screenShake - dt * 2.6);
+        if (this.player.hurtFlash > 0) this.player.hurtFlash = Math.max(0, this.player.hurtFlash - dt * 2.2);
+
+        this.renderRaycaster(time);
+        this.renderHud();
+      }
+
+      // Evento al llegar a las 6:00 AM en cada piso
+      onReach6AM() {
+        this.floorNightSurvived[this.currentFloor] = true;
+        this.audio.playAlarm6AM();
+        this.screenShake = 0.45;
+        const floorObj = this.getActiveFloor();
+
+        if (this.currentFloor === 1) {
+          // Desbloquear puerta de escaleras al Piso 2
+          for (const t of floorObj.upStairTiles) {
+            floorObj.map[t.y][t.x] = 8;
+          }
+          this.showBanner('¡SON LAS 6:00 AM! La puerta de escaleras al PISO 2 (verde) se ha abierto.', 6.5);
+        } else if (this.currentFloor === 2) {
+          // Desbloquear puerta de escaleras al Piso 3
+          for (const t of floorObj.upStairTiles) {
+            floorObj.map[t.y][t.x] = 8;
+          }
+          this.showBanner('¡SON LAS 6:00 AM! La puerta de escaleras al PISO 3 (verde) se ha abierto.', 6.5);
+        } else if (this.currentFloor === 3) {
+          // Sobreviviste el Piso 3: inicia la SECUENCIA DE ESCAPE FINAL bajando hasta Piso 1
+          this.escapePhase = true;
+          for (const t of this.floors[3].downStairTiles) {
+            this.floors[3].map[t.y][t.x] = 8;
+          }
+          for (const t of this.floors[2].downStairTiles) {
+            this.floors[2].map[t.y][t.x] = 8;
+          }
+          for (const t of this.floors[1].exitTiles) {
+            this.floors[1].map[t.y][t.x] = 8;
+          }
+          this.showBanner('¡6:00 AM! La PUERTA DE SALIDA en el PISO 1 está abierta. ¡BAJA TODO EL EDIFICIO!', 8.0);
+        }
+      }
+
+      // Cambiar de piso al acercarse o interactuar con una puerta verde (tile 8)
+      checkAutoTransitionPortals() {
+        const floorObj = this.getActiveFloor();
+
+        // Subir de piso (Piso 1 -> 2, o Piso 2 -> 3)
+        if (!this.escapePhase && this.floorNightSurvived[this.currentFloor]) {
+          for (const t of floorObj.upStairTiles) {
+            if (Math.hypot(this.player.x - (t.x + 0.5), this.player.y - (t.y + 0.5)) < 1.35) {
+              this.changeFloor(this.currentFloor + 1, 'up');
+              return;
+            }
+          }
+        }
+
+        // Bajar de piso en secuencia de escape (Piso 3 -> 2, o Piso 2 -> 1)
+        if (this.escapePhase) {
+          for (const t of floorObj.downStairTiles) {
+            if (Math.hypot(this.player.x - (t.x + 0.5), this.player.y - (t.y + 0.5)) < 1.35) {
+              this.changeFloor(this.currentFloor - 1, 'down');
+              return;
+            }
+          }
+
+          // Cruzar la salida final en el Piso 1 -> SALIR A CAMPO ABIERTO Y CIUDAD
+          if (this.currentFloor === 1) {
+            for (const t of floorObj.exitTiles) {
+              if (Math.hypot(this.player.x - (t.x + 0.5), this.player.y - (t.y + 0.5)) < 1.35) {
+                this.changeFloor(0, 'openworld');
+                return;
+              }
+            }
+          }
+        }
+
+        // Salir de las alcantarillas de vuelta a la ciudad
+        if (this.currentFloor === -1) {
+          for (const t of floorObj.upStairTiles) {
+            if (Math.hypot(this.player.x - (t.x + 0.5), this.player.y - (t.y + 0.5)) < 1.35) {
+              this.changeFloor(0, 'from_sewer');
+              return;
+            }
+          }
+        }
+      }
+
+      changeFloor(targetFloor, direction) {
+        this.audio.playDoor();
+        this.currentFloor = targetFloor;
+        const nextFloorData = this.floors[targetFloor];
+
+        if (direction === 'openworld') {
+          this.player.x = nextFloorData.playerSpawn.x;
+          this.player.y = nextFloorData.playerSpawn.y;
+          this.player.angle = nextFloorData.playerSpawn.angle;
+          this.setupEnemiesForFloor(0);
+          this.showBanner('¡SALISTE A CAMPO ABIERTO! Explora la ciudad, maneja coches, alcantarillas y el helicóptero en el mar.', 7.0);
+        } else if (direction === 'to_sewer') {
+          this.inVehicle = null;
+          this.player.x = nextFloorData.playerSpawn.x;
+          this.player.y = nextFloorData.playerSpawn.y;
+          this.player.angle = nextFloorData.playerSpawn.angle;
+          this.setupEnemiesForFloor(-1);
+          this.showBanner('ALCANTARILLAS DE LA CIUDAD: ¡Cuidado, aquí vive Pennywise!', 5.5);
+        } else if (direction === 'from_sewer') {
+          this.player.x = 11.5;
+          this.player.y = 29.0;
+          this.player.angle = -Math.PI / 2;
+          this.setupEnemiesForFloor(0);
+          this.showBanner('Regresaste a las calles de la Ciudad.', 3.5);
+        } else if (direction === 'heli') {
+          this.inVehicle = null;
+          this.player.x = nextFloorData.playerSpawn.x;
+          this.player.y = nextFloorData.playerSpawn.y;
+          this.player.angle = nextFloorData.playerSpawn.angle;
+          this.setupEnemiesForFloor(targetFloor);
+          if (targetFloor === 4) {
+            this.daysSurvived += 1;
+            if (this.daysSurvived > this.bestDays) {
+              this.bestDays = this.daysSurvived;
+              try { localStorage.setItem('pennywise_best_days', String(this.bestDays)); } catch (_) {}
+            }
+            this.showBanner(`¡Llegaste a LA OTRA ISLA (100 km)! Gente a salvo • Récord: ${this.bestDays} días.`, 7.5);
+          } else {
+            this.player.x = 42.5;
+            this.player.y = 28.5;
+            this.player.angle = Math.PI;
+            this.showBanner('Volviste en helicóptero a la orilla del mar.', 4.5);
+          }
+        } else if (direction === 'up') {
+          this.nightElapsedSec = 0;
+          this.player.x = nextFloorData.playerSpawn.x;
+          this.player.y = nextFloorData.playerSpawn.y;
+          this.player.angle = -Math.PI / 2;
+          this.setupEnemiesForFloor(targetFloor);
+
+          if (targetFloor === 2) {
+            this.showBanner('PISO 2 — Laboratorio: ¡Pennywise y Jason Voorhees te cazan hasta las 6:00 AM!', 6.0);
+          } else if (targetFloor === 3) {
+            this.showBanner('PISO 3 — Ático: ¡Pennywise, Jason y Mike Tyson juntos! Sobrevive hasta las 6:00 AM.', 6.5);
+          }
+        } else {
+          // Bajando en la fase de escape final
+          this.player.x = nextFloorData.upStairTarget.x;
+          this.player.y = nextFloorData.upStairTarget.y;
+          this.player.angle = Math.PI / 2; // Mirando hacia el sur (escaleras/salida)
+          this.setupEnemiesForFloor(targetFloor);
+
+          if (targetFloor === 2) {
+            this.showBanner('¡Bajaste al PISO 2! Corre hacia las escaleras sur para bajar al PISO 1.', 5.5);
+          } else if (targetFloor === 1) {
+            this.showBanner('¡Estás en el PISO 1! Cruza la PUERTA VERDE DE SALIDA al sur para salir al Campo Abierto.', 6.0);
+          }
+        }
+      }
+
+      updatePlayer(dt) {
+        if (this.keys.LEFT.isDown || this.keys.Q.isDown) this.player.angle -= 2.25 * dt;
+        if (this.keys.RIGHT.isDown) this.player.angle += 2.25 * dt;
+
+        // MODO CONDUCCIÓN DE COCHE
+        if (this.inVehicle) {
+          const turbo = this.keys.SHIFT.isDown ? 1.45 : 1.0;
+          const maxSpd = 10.5 * turbo;
+          let accel = 0;
+          if (this.cursors.up.isDown || this.keys.W.isDown) accel = 1;
+          if (this.cursors.down.isDown || this.keys.S.isDown) accel = -0.6;
+
+          if (accel !== 0) {
+            this.vehicleSpeed += accel * 14 * dt;
+          } else {
+            this.vehicleSpeed *= Math.pow(0.15, dt);
+          }
+          this.vehicleSpeed = Math.max(-5.5, Math.min(maxSpd, this.vehicleSpeed));
+
+          if (Math.abs(this.vehicleSpeed) > 0.25) {
+            const steerDir = this.vehicleSpeed >= 0 ? 1 : -1;
+            if (this.keys.A.isDown) this.player.angle -= 2.1 * steerDir * dt;
+            if (this.keys.D.isDown) this.player.angle += 2.1 * steerDir * dt;
+          }
+
+          const vx = Math.cos(this.player.angle) * this.vehicleSpeed * dt;
+          const vy = Math.sin(this.player.angle) * this.vehicleSpeed * dt;
+          if (this.canMoveTo(this.player.x + vx, this.player.y, 0.36)) {
+            this.player.x += vx;
+          } else {
+            this.vehicleSpeed *= -0.25;
+          }
+          if (this.canMoveTo(this.player.x, this.player.y + vy, 0.36)) {
+            this.player.y += vy;
+          } else {
+            this.vehicleSpeed *= -0.25;
+          }
+
+          this.inVehicle.x = this.player.x;
+          this.inVehicle.y = this.player.y;
+          this.inVehicle.angle = this.player.angle;
+          this.player.bobPhase = 0;
+
+          // Atropellar enemigos si vas rápido
+          if (Math.abs(this.vehicleSpeed) > 3.5) {
+            for (const enemy of this.enemies) {
+              if (enemy.eatenTimer > 0 || enemy.stunTimer > 0.5) continue;
+              if (Math.hypot(enemy.x - this.player.x, enemy.y - this.player.y) < 1.35) {
+                enemy.hp -= 65;
+                enemy.stunTimer = 2.0;
+                this.screenShake = 0.4;
+                this.audio.playHurt();
+                if (enemy.hp <= 0) {
+                  enemy.hp = enemy.maxHp;
+                  enemy.x = enemy.spawnX;
+                  enemy.y = enemy.spawnY;
+                  enemy.stunTimer = 4.0;
+                  this.showBanner(`¡Atropellaste a ${enemy.name} con el coche!`, 3.0);
+                } else {
+                  this.showBanner(`¡Impacto vehicular contra ${enemy.name}!`, 2.0);
+                }
+              }
+            }
+          }
+
+          if (this.player.slashTimer > 0) this.player.slashTimer = Math.max(0, this.player.slashTimer - dt);
+          if (this.player.slashCooldown > 0) this.player.slashCooldown = Math.max(0, this.player.slashCooldown - dt);
+          return;
+        }
+
+        let moveForward = 0;
+        let moveStrafe = 0;
+        if (this.cursors.up.isDown || this.keys.W.isDown) moveForward += 1;
+        if (this.cursors.down.isDown || this.keys.S.isDown) moveForward -= 1;
+        if (this.keys.A.isDown) moveStrafe -= 1;
+        if (this.keys.D.isDown) moveStrafe += 1;
+
+        const moving = (moveForward !== 0 || moveStrafe !== 0);
+        const wantsRun = this.keys.SHIFT.isDown && moving && !this.player.staminaExhausted;
+
+        if (wantsRun) {
+          this.player.stamina = Math.max(0, this.player.stamina - 23 * dt);
+          if (this.player.stamina <= 0.1) {
+            this.player.stamina = 0;
+            this.player.staminaExhausted = true;
+            this.showBanner('¡Sin estamina! Recupera aliento para volver a correr.', 2.2);
+          }
+        } else {
+          const regenRate = moving ? 11 : 20;
+          this.player.stamina = Math.min(this.player.maxStamina, this.player.stamina + regenRate * dt);
+          if (this.player.staminaExhausted && this.player.stamina >= 26) {
+            this.player.staminaExhausted = false;
+          }
+        }
+
+        const speed = wantsRun ? this.player.runSpeed : this.player.walkSpeed;
+        if (moving) {
+          const cos = Math.cos(this.player.angle);
+          const sin = Math.sin(this.player.angle);
+          const rightX = -sin;
+          const rightY = cos;
+
+          let vx = cos * moveForward + rightX * moveStrafe;
+          let vy = sin * moveForward + rightY * moveStrafe;
+          const len = Math.hypot(vx, vy) || 1;
+          vx = (vx / len) * speed * dt;
+          vy = (vy / len) * speed * dt;
+
+          if (this.canMoveTo(this.player.x + vx, this.player.y)) this.player.x += vx;
+          if (this.canMoveTo(this.player.x, this.player.y + vy)) this.player.y += vy;
+
+          this.player.bobPhase += dt * (wantsRun ? 14 : 8.5);
+          this.player.stepTimer -= dt;
+          if (this.player.stepTimer <= 0) {
+            this.audio.playStep(wantsRun);
+            this.player.stepTimer = wantsRun ? 0.28 : 0.45;
+          }
+        } else {
+          this.player.bobPhase = 0;
+        }
+
+        if (this.player.slashTimer > 0) this.player.slashTimer = Math.max(0, this.player.slashTimer - dt);
+        if (this.player.slashCooldown > 0) this.player.slashCooldown = Math.max(0, this.player.slashCooldown - dt);
+      }
+
+      getLookTarget() {
+        const floorObj = this.getActiveFloor();
+        const S = floorObj.size || MAP_SIZE;
+
+        if (this.inVehicle) {
+          return { kind: 'exit_car' };
+        }
+
+        if (floorObj.helicopter && Math.hypot(floorObj.helicopter.x - this.player.x, floorObj.helicopter.y - this.player.y) < 2.6) {
+          return { kind: 'helicopter' };
+        }
+
+        if (floorObj.cars) {
+          for (const car of floorObj.cars) {
+            if (Math.hypot(car.x - this.player.x, car.y - this.player.y) < 2.1) {
+              return { kind: 'car', car };
+            }
+          }
+        }
+
+        if (floorObj.sewerPortals) {
+          for (const sp of floorObj.sewerPortals) {
+            if (Math.hypot(sp.x - this.player.x, sp.y - this.player.y) < 1.8) {
+              return { kind: 'sewer', portal: sp };
+            }
+          }
+        }
+
+        const reach = 1.75;
+        const tx = this.player.x + Math.cos(this.player.angle) * reach;
+        const ty = this.player.y + Math.sin(this.player.angle) * reach;
+        const gx = Math.floor(tx);
+        const gy = Math.floor(ty);
+
+        for (const p of floorObj.pickups) {
+          if (!p.collected && Math.hypot(p.x - tx, p.y - ty) < 0.9) {
+            return { kind: 'pickup', item: p };
+          }
+        }
+
+        if (gx >= 0 && gy >= 0 && gx < S && gy < S) {
+          const cell = floorObj.map[gy][gx];
+          if (cell === 6) return { kind: 'door', gx, gy };
+          if (cell === 7) return { kind: 'locked_stair', gx, gy };
+          if (cell === 8) return { kind: 'open_stair', gx, gy };
+        }
+
+        return null;
+      }
+
+      handleInteractOrBandage() {
+        const floorObj = this.getActiveFloor();
+        const target = this.getLookTarget();
+
+        if (target && target.kind === 'exit_car') {
+          this.inVehicle = null;
+          this.vehicleSpeed = 0;
+          this.showBanner('Bajaste del coche.', 2.0);
+          return;
+        }
+
+        if (target && target.kind === 'car') {
+          this.inVehicle = target.car;
+          this.vehicleSpeed = 0;
+          this.audio.playDoor();
+          this.showBanner(`Subiste al coche ${target.car.colorName}. [W/S] Acelerar, [A/D] Girar, [SHIFT] Turbo, [E/F] Bajar.`, 4.5);
+          return;
+        }
+
+        if (target && target.kind === 'sewer') {
+          this.changeFloor(-1, 'to_sewer');
+          return;
+        }
+
+        if (target && target.kind === 'helicopter') {
+          this.heliFlight = {
+            active: true,
+            km: 0,
+            targetFloor: this.currentFloor === 4 ? 0 : 4
+          };
+          this.showBanner(
+            this.currentFloor === 4
+              ? '¡Despegando de La Otra Isla hacia la Ciudad (100 km)!'
+              : '¡Despegando hacia LA OTRA ISLA (100 km sobre el mar)!',
+            4.5
+          );
+          return;
+        }
+
+        if (target && target.kind === 'pickup') {
+          target.item.collected = true;
+          this.player.bandages += 1;
+          this.audio.playPickup();
+          this.showBanner(`Vendaje recogido (Total: ${this.player.bandages}). Presiona [E] o [F] para curarte.`, 2.6);
+          return;
+        }
+
+        if (target && target.kind === 'door') {
+          floorObj.map[target.gy][target.gx] = 0;
+          this.audio.playDoor();
+          this.showBanner('Puerta abierta.', 1.5);
+          return;
+        }
+
+        if (target && target.kind === 'locked_stair') {
+          this.showBanner('Puerta sellada magnéticamente. Se abrirá a las 6:00 AM.', 2.5);
+          return;
+        }
+
+        if (target && target.kind === 'open_stair') {
+          this.checkAutoTransitionPortals();
+          return;
+        }
+
+        if (this.player.bandages > 0 && this.player.hp < this.player.maxHp) {
+          this.player.bandages -= 1;
+          this.player.hp = Math.min(this.player.maxHp, this.player.hp + 40);
+          this.audio.playPickup();
+          this.showBanner(`Vendaje usado (+40% vida). Restantes: ${this.player.bandages}`, 2.4);
+        } else if (this.player.bandages <= 0) {
+          this.showBanner('No tienes vendajes. Busca botiquines en las habitaciones.', 2.2);
+        } else {
+          this.showBanner('Tu salud está al 100%.', 1.8);
+        }
+      }
+
+      attackWithKnife() {
+        if (this.player.slashCooldown > 0) return;
+        this.player.slashTimer = 0.22;
+        this.player.slashCooldown = 0.42;
+        this.audio.playSlash();
+
+        for (const enemy of this.enemies) {
+          const dx = enemy.x - this.player.x;
+          const dy = enemy.y - this.player.y;
+          const dist = Math.hypot(dx, dy);
+
+          const angleToEnemy = Math.atan2(dy, dx);
+          let diff = angleToEnemy - this.player.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+
+          if (dist < 2.25 && Math.abs(diff) < 0.78) {
+            enemy.hp -= 38;
+            enemy.stunTimer = 0.35;
+            this.screenShake = 0.24;
+
+            const pushX = (dx / (dist || 1)) * 0.75;
+            const pushY = (dy / (dist || 1)) * 0.75;
+            if (this.canMoveTo(enemy.x + pushX, enemy.y)) enemy.x += pushX;
+            if (this.canMoveTo(enemy.x, enemy.y + pushY)) enemy.y += pushY;
+
+            if (enemy.hp <= 0) {
+              enemy.hp = enemy.maxHp;
+              enemy.x = enemy.spawnX;
+              enemy.y = enemy.spawnY;
+              enemy.stunTimer = 2.5;
+              this.showBanner(`¡Aturdiste a ${enemy.name}! Reaparecerá en las sombras...`, 2.8);
+            } else {
+              this.showBanner(`¡Golpeaste a ${enemy.name} con la cuchilla!`, 1.5);
+            }
+          }
+        }
+      }
+
+      updateAnimals(dt) {
+        const floorObj = this.getActiveFloor();
+        if (floorObj.npcs) {
+          for (const npc of floorObj.npcs) {
+            npc.animTime += dt;
+          }
+        }
+        if (!floorObj.animals) return;
+
+        const S = floorObj.size || MAP_SIZE;
+        const pennywise = this.enemies.find(e => e.type === 'pennywise' && !(e.eatenTimer > 0));
+
+        for (const a of floorObj.animals) {
+          a.animTime += dt;
+          if (a.attackCooldown > 0) a.attackCooldown = Math.max(0, a.attackCooldown - dt);
+
+          if (a.kind === 'bird') {
+            a.angle += dt * 0.45;
+            a.x += Math.cos(a.angle) * a.speed * dt;
+            a.y += Math.sin(a.angle) * a.speed * dt;
+            if (a.x < 3 || a.x > S - 3) a.angle = Math.PI - a.angle;
+            if (a.y < 3 || a.y > S - 3) a.angle = -a.angle;
+            continue;
+          }
+
+          // Lobos y Osos: ¡Cazan y se pueden comer a Pennywise!
+          if (pennywise) {
+            const dx = pennywise.x - a.x;
+            const dy = pennywise.y - a.y;
+            const dist = Math.hypot(dx, dy) || 0.001;
+            if (dist < 18) {
+              if (dist < 1.35) {
+                if (a.attackCooldown <= 0) {
+                  a.attackCooldown = a.kind === 'bear' ? 1.1 : 0.75;
+                  const dmg = a.kind === 'bear' ? 35 : 22;
+                  pennywise.hp -= dmg;
+                  pennywise.stunTimer = 0.4;
+                  if (pennywise.hp <= 0) {
+                    pennywise.eatenTimer = 28; // Se lo comieron por 28s
+                    pennywise.hp = pennywise.maxHp;
+                    pennywise.x = pennywise.spawnX;
+                    pennywise.y = pennywise.spawnY;
+                    this.showBanner(
+                      a.kind === 'bear'
+                        ? '¡UN OSO SE COMIÓ A PENNYWISE! (Reaparecerá de las alcantarillas en 28s)'
+                        : '¡LA MANADA DE LOBOS SE COMIÓ A PENNYWISE! (Reaparecerá en 28s)',
+                      5.5
+                    );
+                  }
+                }
+              } else {
+                const vx = (dx / dist) * a.speed * dt;
+                const vy = (dy / dist) * a.speed * dt;
+                if (this.canMoveTo(a.x + vx, a.y, 0.25)) a.x += vx;
+                if (this.canMoveTo(a.x, a.y + vy, 0.25)) a.y += vy;
+              }
+              continue;
+            }
+          }
+
+          // Patrulla tranquila por el campo abierto
+          const patrolAngle = a.animTime * 0.5 + (a.id.charCodeAt(0) % 5);
+          const vx = Math.cos(patrolAngle) * (a.speed * 0.45) * dt;
+          const vy = Math.sin(patrolAngle) * (a.speed * 0.45) * dt;
+          if (this.canMoveTo(a.x + vx, a.y, 0.25)) a.x += vx;
+          if (this.canMoveTo(a.x, a.y + vy, 0.25)) a.y += vy;
+        }
+      }
+
+      updateEnemies(dt) {
+        let minDist = 99;
+
+        for (const enemy of this.enemies) {
+          enemy.animTime += dt;
+          if (enemy.eatenTimer > 0) {
+            enemy.eatenTimer = Math.max(0, enemy.eatenTimer - dt);
+            if (enemy.eatenTimer === 0 && this.currentFloor === 0) {
+              this.showBanner('¡Pennywise volvió a salir de una alcantarilla!', 3.2);
+            }
+            continue;
+          }
+          if (enemy.attackCooldown > 0) enemy.attackCooldown = Math.max(0, enemy.attackCooldown - dt);
+          if (enemy.stunTimer > 0) {
+            enemy.stunTimer = Math.max(0, enemy.stunTimer - dt);
+            continue;
+          }
+
+          const dx = this.player.x - enemy.x;
+          const dy = this.player.y - enemy.y;
+          const dist = Math.hypot(dx, dy) || 0.001;
+          if (dist < minDist) minDist = dist;
+
+          // Ataque cuerpo a cuerpo
+          if (dist < enemy.attackRange) {
+            if (enemy.attackCooldown <= 0) {
+              enemy.attackCooldown = enemy.type === 'tyson' ? 0.95 : 1.25;
+              this.player.hp = Math.max(0, this.player.hp - enemy.damage);
+              this.player.hurtFlash = 1.0;
+              this.screenShake = 0.65;
+              this.audio.playHurt();
+
+              const attackVerb = enemy.type === 'tyson'
+                ? '¡Mike Tyson te conectó un gancho brutal!'
+                : (enemy.type === 'jason' ? '¡Jason te cortó con su machete!' : '¡Pennywise te atacó!');
+              this.showBanner(`${attackVerb} Usa [E] para vendarte.`, 2.4);
+
+              if (this.player.hp <= 0) {
+                this.triggerGameOver(enemy.name);
+                return;
+              }
+            }
+            continue;
+          }
+
+          // Movimiento y persecución inteligente con esquiva lateral para Tyson
+          let moveX = (dx / dist) * enemy.speed * dt;
+          let moveY = (dy / dist) * enemy.speed * dt;
+
+          if (enemy.type === 'tyson' && dist < 5.5) {
+            const weave = Math.sin(enemy.animTime * 6.5) * 1.45 * dt;
+            moveX += (-dy / dist) * weave;
+            moveY += (dx / dist) * weave;
+          }
+
+          if (this.canMoveTo(enemy.x + moveX, enemy.y, 0.22)) {
+            enemy.x += moveX;
+          } else {
+            const altX = (-dy / dist) * enemy.speed * 0.85 * dt;
+            if (this.canMoveTo(enemy.x + altX, enemy.y, 0.22)) enemy.x += altX;
+          }
+
+          if (this.canMoveTo(enemy.x, enemy.y + moveY, 0.22)) {
+            enemy.y += moveY;
+          } else {
+            const altY = (dx / dist) * enemy.speed * 0.85 * dt;
+            if (this.canMoveTo(enemy.x, enemy.y + altY, 0.22)) enemy.y += altY;
+          }
+        }
+
+        this.audio.setAtmosphereIntensity(Math.max(0, 1 - minDist / 13));
+      }
+
+      triggerGameOver(killerName) {
+        this.gameOver = true;
+        if (document.pointerLockElement) {
+          try { document.exitPointerLock(); } catch (_) {}
+        }
+        this.endContainer.removeAll(true);
+        const bg = this.add.rectangle(0, 0, 580, 290, 0x0a0406, 0.95).setStrokeStyle(2, 0xef4444);
+        const title = this.add.text(0, -68, 'HAS CAÍDO', {
+          fontSize: '36px', fontStyle: 'bold', fill: '#ff2a2a'
+        }).setOrigin(0.5);
+        const desc = this.add.text(0, -4, `${killerName} acabó contigo en el Piso ${this.currentFloor} (${this.formatClock()}).`, {
+          fontSize: '18px', fill: '#e2e8f0', align: 'center'
+        }).setOrigin(0.5);
+        const retry = this.add.text(0, 68, 'Presiona [R] para volver al Menú Principal', {
+          fontSize: '17px', fontStyle: 'bold', fill: '#fca5a5'
+        }).setOrigin(0.5);
+        this.endContainer.add([bg, title, desc, retry]).setVisible(true);
+      }
+
+      triggerVictory() {
+        this.victory = true;
+        if (document.pointerLockElement) {
+          try { document.exitPointerLock(); } catch (_) {}
+        }
+        this.endContainer.removeAll(true);
+        const bg = this.add.rectangle(0, 0, 620, 310, 0x05110a, 0.96).setStrokeStyle(2, 0x22c55e);
+        const title = this.add.text(0, -76, '¡ESCAPASTE DEL EDIFICIO!', {
+          fontSize: '32px', fontStyle: 'bold', fill: '#4ade80'
+        }).setOrigin(0.5);
+        const desc = this.add.text(0, -6, 'Sobreviviste las 3 noches contra Pennywise, Jason y Mike Tyson,\ny lograste descender hasta la salida del Piso 1.', {
+          fontSize: '17px', fill: '#e2e8f0', align: 'center', lineSpacing: 6
+        }).setOrigin(0.5);
+        const retry = this.add.text(0, 76, 'Presiona [R] para volver al Menú Principal', {
+          fontSize: '17px', fontStyle: 'bold', fill: '#86efac'
+        }).setOrigin(0.5);
+        this.endContainer.add([bg, title, desc, retry]).setVisible(true);
+      }
+
+      // =========================================================================
+      // 6. MOTOR RAYCASTER TEXTURIZADO (PAREDES BLANCAS UV + PISO CONCRETO + SPRITES)
+      // =========================================================================
+      renderRaycaster(time) {
+        const ctx = this.rayCtx;
+        const img = this.rayImage;
+        const data = img.data;
+        const floorObj = this.getActiveFloor();
+        const map = floorObj.map;
+        const S = floorObj.size || MAP_SIZE;
+        const floorMap = floorObj.floorMap || null;
+        const heightMap = floorObj.heightMap || null;
+        const isOutdoor = !!floorObj.isOutdoor || this.heliFlight.active;
+
+        const brightness = GameSettings.brightness;
+        const flicker = isOutdoor ? 1.0 : (0.94 + 0.06 * Math.sin(time * 0.017) * Math.cos(time * 0.031));
+
+        const bobOffset = Math.sin(this.player.bobPhase) * 5;
+        const horizon = Math.floor(RAY_H / 2 + bobOffset);
+
+        const fov = 1.15;
+        const dirX = Math.cos(this.player.angle);
+        const dirY = Math.sin(this.player.angle);
+        const planeX = -dirY * Math.tan(fov / 2);
+        const planeY = dirX * Math.tan(fov / 2);
+
+        const rayDirX0 = dirX - planeX;
+        const rayDirY0 = dirY - planeY;
+        const rayDirX1 = dirX + planeX;
+        const rayDirY1 = dirY + planeY;
+
+        const concreteTex = this.texturesData[9];
+        const seaTex = this.texturesData[13];
+        const posZ = 0.5 * RAY_H;
+
+        // Colores dinámicos del cielo según el ciclo del día en el mundo abierto
+        const dayPhase = (this.worldDayTimer / 45) % 1; // 0..1
+        let skyTop = [30, 100, 195];
+        let skyHor = [135, 206, 250];
+        if (this.currentFloor === 4) {
+          skyTop = [14, 145, 235];
+          skyHor = [165, 243, 252];
+        } else if (dayPhase > 0.55 && dayPhase <= 0.78) {
+          // Atardecer colorido
+          skyTop = [95, 45, 130];
+          skyHor = [245, 130, 75];
+        } else if (dayPhase > 0.78) {
+          // Noche estrellada
+          skyTop = [10, 16, 38];
+          skyHor = [28, 42, 78];
+        }
+
+        // 1) RENDERIZADO DE TECHO / CIELO ABIERTO Y SUELO MULTI-TERRENO (CONCRETO, ASFALTO, PASTO, ARENA, MAR)
+        for (let y = 0; y < RAY_H; y++) {
+          const rowStart = y * RAY_W * 4;
+
+          if (y < horizon) {
+            const t = y / Math.max(1, horizon); // 0 arriba -> 1 horizonte
+            let r, g, b;
+            if (isOutdoor) {
+              r = Math.min(255, Math.floor((skyTop[0] + (skyHor[0] - skyTop[0]) * t) * Math.min(1.25, brightness * 0.9)));
+              g = Math.min(255, Math.floor((skyTop[1] + (skyHor[1] - skyTop[1]) * t) * Math.min(1.25, brightness * 0.9)));
+              b = Math.min(255, Math.floor((skyTop[2] + (skyHor[2] - skyTop[2]) * t) * Math.min(1.25, brightness * 0.9)));
+            } else {
+              const cVal = Math.floor((28 + 26 * (1 - t)) * brightness * flicker);
+              r = Math.min(255, cVal);
+              g = Math.min(255, Math.floor(cVal * 1.02));
+              b = Math.min(255, Math.floor(cVal * 1.1));
+            }
+
+            for (let x = 0; x < RAY_W; x++) {
+              const idx = rowStart + x * 4;
+              data[idx] = r;
+              data[idx + 1] = g;
+              data[idx + 2] = b;
+              data[idx + 3] = 255;
+            }
+          } else {
+            const p = Math.max(1, y - horizon);
+            const rowDistance = posZ / p;
+
+            const floorStepX = rowDistance * (rayDirX1 - rayDirX0) / RAY_W;
+            const floorStepY = rowDistance * (rayDirY1 - rayDirY0) / RAY_W;
+
+            let floorX = this.player.x + rowDistance * rayDirX0;
+            let floorY = this.player.y + rowDistance * rayDirY0;
+
+            const distShade = isOutdoor
+              ? Math.max(0.35, Math.min(1.15, (1.15 / (1 + rowDistance * 0.045)) * brightness))
+              : Math.max(0.18, Math.min(1.15, (1.15 / (1 + rowDistance * 0.14)) * brightness * flicker));
+
+            const waveShift = Math.floor(time * 0.025) & (TEX_SIZE - 1);
+
+            for (let x = 0; x < RAY_W; x++) {
+              const cellX = Math.floor(floorX);
+              const cellY = Math.floor(floorY);
+              let fTex = concreteTex;
+              let isWater = false;
+
+              if (this.heliFlight.active) {
+                fTex = seaTex;
+                isWater = true;
+              } else if (floorMap) {
+                if (cellX >= 0 && cellY >= 0 && cellX < S && cellY < S) {
+                  const fId = floorMap[cellY][cellX];
+                  fTex = this.texturesData[fId] || concreteTex;
+                  isWater = (fId === 13);
+                } else {
+                  fTex = seaTex;
+                  isWater = true;
+                }
+              }
+
+              let tx = Math.floor((floorX - cellX) * TEX_SIZE) & (TEX_SIZE - 1);
+              const ty = Math.floor((floorY - cellY) * TEX_SIZE) & (TEX_SIZE - 1);
+              if (isWater) tx = (tx + waveShift) & (TEX_SIZE - 1);
+
+              const tIdx = (ty * TEX_SIZE + tx) * 4;
+              const idx = rowStart + x * 4;
+              data[idx] = Math.min(255, Math.floor(fTex[tIdx] * distShade));
+              data[idx + 1] = Math.min(255, Math.floor(fTex[tIdx + 1] * distShade));
+              data[idx + 2] = Math.min(255, Math.floor(fTex[tIdx + 2] * distShade));
+              data[idx + 3] = 255;
+
+              floorX += floorStepX;
+              floorY += floorStepY;
+            }
+          }
+        }
+
+        // 2) RENDERIZADO DE PAREDES Y RASCACIELOS DE ALTURA VARIABLE (>10 PISOS)
+        if (!this.heliFlight.active) {
+          for (let x = 0; x < RAY_W; x++) {
+            const cameraX = (2 * x) / RAY_W - 1;
+            const rayDirX = dirX + planeX * cameraX;
+            const rayDirY = dirY + planeY * cameraX;
+
+            let mapX = Math.floor(this.player.x);
+            let mapY = Math.floor(this.player.y);
+
+            const deltaDistX = Math.abs(rayDirX) < 1e-6 ? 1e30 : Math.abs(1 / rayDirX);
+            const deltaDistY = Math.abs(rayDirY) < 1e-6 ? 1e30 : Math.abs(1 / rayDirY);
+
+            let stepX, sideDistX;
+            if (rayDirX < 0) {
+              stepX = -1;
+              sideDistX = (this.player.x - mapX) * deltaDistX;
+            } else {
+              stepX = 1;
+              sideDistX = (mapX + 1.0 - this.player.x) * deltaDistX;
+            }
+
+            let stepY, sideDistY;
+            if (rayDirY < 0) {
+              stepY = -1;
+              sideDistY = (this.player.y - mapY) * deltaDistY;
+            } else {
+              stepY = 1;
+              sideDistY = (mapY + 1.0 - this.player.y) * deltaDistY;
+            }
+
+            let hit = 0;
+            let side = 0;
+            let safety = 0;
+            while (hit === 0 && safety < 80) {
+              safety++;
+              if (sideDistX < sideDistY) {
+                sideDistX += deltaDistX;
+                mapX += stepX;
+                side = 0;
+              } else {
+                sideDistY += deltaDistY;
+                mapY += stepY;
+                side = 1;
+              }
+              if (mapX < 0 || mapY < 0 || mapX >= S || mapY >= S) {
+                hit = isOutdoor ? 20 : 1;
+                break;
+              }
+              if (map[mapY][mapX] > 0) {
+                hit = map[mapY][mapX];
+              }
+            }
+
+            const perpWallDist = Math.max(
+              0.12,
+              side === 0 ? (sideDistX - deltaDistX) : (sideDistY - deltaDistY)
+            );
+            this.zBuffer[x] = perpWallDist;
+
+            const hScale = (heightMap && mapY >= 0 && mapX >= 0 && mapY < S && mapX < S)
+              ? (heightMap[mapY][mapX] || 1.0)
+              : 1.0;
+
+            const lineHeight = Math.floor(RAY_H / perpWallDist);
+            const drawEnd = Math.min(RAY_H - 1, Math.floor(lineHeight / 2 + horizon));
+            const rawTop = Math.floor((lineHeight / 2 + horizon) - lineHeight * hScale);
+            const drawStart = Math.max(0, rawTop);
+
+            let wallX = side === 0
+              ? (this.player.y + perpWallDist * rayDirY)
+              : (this.player.x + perpWallDist * rayDirX);
+            wallX -= Math.floor(wallX);
+
+            let texX = Math.floor(wallX * TEX_SIZE);
+            if (side === 0 && rayDirX > 0) texX = TEX_SIZE - texX - 1;
+            if (side === 1 && rayDirY < 0) texX = TEX_SIZE - texX - 1;
+            texX = Math.max(0, Math.min(TEX_SIZE - 1, texX));
+
+            const wallTex = this.texturesData[hit] || this.texturesData[1];
+            const sideShade = side === 1 ? 0.82 : 1.0;
+            const attenRate = isOutdoor ? 0.04 : 0.12;
+            const distAtten = Math.max(0.22, Math.min(1.25, (1.25 / (1 + perpWallDist * attenRate)) * sideShade * brightness * flicker));
+
+            const texRepeat = Math.max(1, hScale);
+            const step = (TEX_SIZE * texRepeat) / Math.max(1, (lineHeight * hScale));
+            let texPos = (drawStart - rawTop) * step;
+
+            for (let y = drawStart; y <= drawEnd; y++) {
+              const texY = Math.floor(texPos) & (TEX_SIZE - 1);
+              texPos += step;
+
+              const tIdx = (texY * TEX_SIZE + texX) * 4;
+              const idx = (y * RAY_W + x) * 4;
+
+              data[idx] = Math.min(255, Math.floor(wallTex[tIdx] * distAtten));
+              data[idx + 1] = Math.min(255, Math.floor(wallTex[tIdx + 1] * distAtten));
+              data[idx + 2] = Math.min(255, Math.floor(wallTex[tIdx + 2] * distAtten));
+              data[idx + 3] = 255;
+            }
+          }
+        }
+
+        ctx.putImageData(img, 0, 0);
+
+        if (this.heliFlight.active) {
+          if (this.viewSprite && this.viewSprite.texture) this.viewSprite.texture.refresh();
+          return;
+        }
+
+        // 3) RENDERIZADO DE SPRITES (VENDAJES, COCHES, ÁRBOLES, ANIMALES, HELICÓPTERO, GENTE Y ENEMIGOS)
+        const sprites = [];
+        for (const p of floorObj.pickups) {
+          if (!p.collected) sprites.push({ x: p.x, y: p.y, kind: 'bandage' });
+        }
+        if (floorObj.cars) {
+          for (const car of floorObj.cars) {
+            if (car !== this.inVehicle) {
+              sprites.push({ x: car.x, y: car.y, kind: 'sprite', key: car.sprite, scale: 0.72, yBias: 0.48 });
+            }
+          }
+        }
+        if (floorObj.trees) {
+          for (const tr of floorObj.trees) {
+            sprites.push({ x: tr.x, y: tr.y, kind: 'sprite', key: 'tree', scale: 1.55, yBias: 0.5 });
+          }
+        }
+        if (floorObj.helicopter) {
+          sprites.push({ x: floorObj.helicopter.x, y: floorObj.helicopter.y, kind: 'sprite', key: 'helicopter', scale: 1.15, yBias: 0.5 });
+        }
+        if (floorObj.npcs) {
+          for (const npc of floorObj.npcs) {
+            sprites.push({ x: npc.x, y: npc.y, kind: 'sprite', key: npc.sprite, scale: 0.88, yBias: 0.48, bob: npc.animTime });
+          }
+        }
+        if (floorObj.animals) {
+          for (const a of floorObj.animals) {
+            if (a.kind === 'bird') {
+              sprites.push({ x: a.x, y: a.y, kind: 'bird', animTime: a.animTime, zOffset: a.zOffset || 0.8 });
+            } else {
+              const sc = a.kind === 'bear' ? 0.92 : 0.6;
+              sprites.push({ x: a.x, y: a.y, kind: 'sprite', key: a.kind, scale: sc, yBias: 0.48, bob: a.animTime });
+            }
+          }
+        }
+        for (const e of this.enemies) {
+          if (e.eatenTimer > 0) continue;
+          sprites.push({ x: e.x, y: e.y, kind: 'enemy', enemy: e });
+        }
+
+        sprites.sort((a, b) => {
+          const da = (a.x - this.player.x) ** 2 + (a.y - this.player.y) ** 2;
+          const db = (b.x - this.player.x) ** 2 + (b.y - this.player.y) ** 2;
+          return db - da;
+        });
+
+        const invDet = 1.0 / (planeX * dirY - dirX * planeY);
+        const maxDrawDist = isOutdoor ? 42 : 20;
+
+        for (const sp of sprites) {
+          const relX = sp.x - this.player.x;
+          const relY = sp.y - this.player.y;
+          const transformX = invDet * (dirY * relX - dirX * relY);
+          const transformY = invDet * (-planeY * relX + planeX * relY);
+
+          if (transformY <= 0.16 || transformY > maxDrawDist) continue;
+
+          const screenX = Math.floor((RAY_W / 2) * (1 + transformX / transformY));
+          const spriteH = Math.abs(Math.floor(RAY_H / transformY));
+          const spriteW = spriteH;
+
+          const centerCol = Math.max(0, Math.min(RAY_W - 1, screenX));
+          if (sp.kind !== 'bird' && this.zBuffer[centerCol] < transformY) continue;
+
+          if (sp.kind === 'bandage') {
+            const w = Math.max(12, Math.floor(spriteW * 0.28));
+            const h = Math.max(9, Math.floor(spriteH * 0.2));
+            const py = horizon + spriteH * 0.26;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(screenX - w / 2, py, w, h);
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(screenX - w / 2, py, w, h);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(screenX - w * 0.12, py + h * 0.15, w * 0.24, h * 0.7);
+            ctx.fillRect(screenX - w * 0.35, py + h * 0.38, w * 0.7, h * 0.24);
+          } else if (sp.kind === 'bird') {
+            const sprCanvas = this.enemySprites.bird;
+            const flap = Math.sin(sp.animTime * 9) * (spriteH * 0.08);
+            const drawH = Math.max(10, spriteH * 0.42);
+            const drawW = drawH * (sprCanvas.width / sprCanvas.height);
+            const drawX = screenX - drawW * 0.5;
+            const drawY = horizon - spriteH * sp.zOffset + flap;
+            ctx.drawImage(sprCanvas, drawX, drawY, drawW, drawH);
+          } else if (sp.kind === 'sprite') {
+            const sprCanvas = this.enemySprites[sp.key];
+            if (!sprCanvas) continue;
+            const bobY = sp.bob ? Math.abs(Math.sin(sp.bob * 6.5)) * (spriteH * 0.03) : 0;
+            const drawH = spriteH * sp.scale;
+            const drawW = drawH * (sprCanvas.width / sprCanvas.height);
+            const drawX = screenX - drawW * 0.5;
+            const drawY = horizon + spriteH * sp.yBias - drawH - bobY;
+            ctx.drawImage(sprCanvas, drawX, drawY, drawW, drawH);
+          } else if (sp.kind === 'enemy') {
+            const e = sp.enemy;
+            const sprCanvas = this.enemySprites[e.type];
+            const bobY = Math.abs(Math.sin(e.animTime * 7.5)) * (spriteH * 0.04);
+            const drawH = spriteH * 0.96;
+            const drawW = drawH * (sprCanvas.width / sprCanvas.height);
+            const drawX = screenX - drawW * 0.48;
+            const drawY = horizon + spriteH * 0.48 - drawH - bobY;
+
+            ctx.save();
+            if (e.stunTimer > 0) {
+              ctx.globalAlpha = 0.65;
+            }
+            ctx.drawImage(sprCanvas, drawX, drawY, drawW, drawH);
+            ctx.restore();
+          }
+        }
+
+        if (this.viewSprite && this.viewSprite.texture) {
+          this.viewSprite.texture.refresh();
+          const shakeX = this.screenShake > 0 ? (Math.random() - 0.5) * 18 * this.screenShake : 0;
+          const shakeY = this.screenShake > 0 ? (Math.random() - 0.5) * 18 * this.screenShake : 0;
+          this.viewSprite.setPosition(VIEW_W / 2 + shakeX, VIEW_H / 2 + shakeY);
+        }
+      }
+
+      // =========================================================================
+      // 7. HUD COMPLETO (PISO, RELOJ 6:00 AM, OBJETIVO, BRÚJULA Y ARMA)
+      // =========================================================================
+      getCompassGuidance() {
+        const floorObj = this.getActiveFloor();
+        let targetTile = null;
+        let label = '';
+
+        if (this.currentFloor === 0) {
+          targetTile = { x: 44, y: 28 };
+          label = 'HELICÓPTERO EN LA ORILLA (100 km a la Isla)';
+        } else if (this.currentFloor === -1) {
+          targetTile = floorObj.upStairTiles[0];
+          label = 'SALIDA DE ALCANTARILLAS';
+        } else if (this.currentFloor === 4) {
+          return `🏝️ LA OTRA ISLA (100 km) • DÍA ${this.daysSurvived} • RÉCORD: ${this.bestDays} DÍAS`;
+        } else if (!this.escapePhase && this.floorNightSurvived[this.currentFloor]) {
+          targetTile = floorObj.upStairTiles[0];
+          label = `ESCALERAS AL PISO ${this.currentFloor + 1}`;
+        } else if (this.escapePhase) {
+          if (this.currentFloor > 1) {
+            targetTile = floorObj.downStairTiles[0];
+            label = `ESCALERAS AL PISO ${this.currentFloor - 1}`;
+          } else {
+            targetTile = floorObj.exitTiles[0];
+            label = 'PUERTA DE SALIDA AL CAMPO ABIERTO';
+          }
+        }
+
+        if (!targetTile) return '';
+
+        const tx = targetTile.x + 0.5;
+        const ty = targetTile.y + 0.5;
+        const dist = Math.hypot(tx - this.player.x, ty - this.player.y).toFixed(1);
+        const angleToTarget = Math.atan2(ty - this.player.y, tx - this.player.x);
+        let diff = angleToTarget - this.player.angle;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        let arrow = '⬆️';
+        if (diff > 0.45 && diff < 2.4) arrow = '➡️';
+        else if (diff < -0.45 && diff > -2.4) arrow = '⬅️';
+        else if (Math.abs(diff) >= 2.4) arrow = '⬇️';
+
+        return `${arrow} ${label} (${dist}m)`;
+      }
+
+      renderHud() {
+        const floorObj = this.getActiveFloor();
+        const enemyNames = this.enemies.length > 0
+          ? this.enemies.map(e => e.eatenTimer > 0 ? `${e.name} (Comido)` : e.name).join(' + ')
+          : 'Zona Segura (Gente en la Isla)';
+
+        this.hudFloorText.setText(`${floorObj.name}  |  ${enemyNames}`);
+
+        if (this.currentFloor === 0 || this.currentFloor === 4) {
+          this.hudClockText.setText(`DÍA ${this.daysSurvived}  |  RÉCORD: ${this.bestDays} DÍAS`);
+        } else if (this.currentFloor === -1) {
+          this.hudClockText.setText('ALCANTARILLAS SUBTERRÁNEAS');
+        } else {
+          this.hudClockText.setText(`HORA: ${this.formatClock()} / 06:00 AM`);
+        }
+
+        let objective = '';
+        if (this.heliFlight.active) {
+          objective = `VOLANDO EN HELICÓPTERO SOBRE EL MAR: ${Math.floor(this.heliFlight.km)} / 100 km`;
+        } else if (this.currentFloor === 0) {
+          objective = this.inVehicle
+            ? `CONDUCIENDO COCHE ${this.inVehicle.colorName.toUpperCase()} — Ve al Helicóptero en la orilla (Este) o explora.`
+            : 'OBJETIVO: Maneja coches, entra a alcantarillas, o llega al Helicóptero en el mar (Este).';
+        } else if (this.currentFloor === -1) {
+          objective = 'OBJETIVO: Explora las alcantarillas o sube por la puerta verde a la Ciudad.';
+        } else if (this.currentFloor === 4) {
+          objective = 'OBJETIVO: ¡Estás a salvo en La Otra Isla con gente! Acumula días de récord.';
+        } else if (this.escapePhase) {
+          objective = this.currentFloor > 1
+            ? `OBJETIVO: ¡Baja las escaleras hacia el Piso ${this.currentFloor - 1}!`
+            : 'OBJETIVO: ¡Cruza la PUERTA VERDE DE SALIDA al sur para salir a Campo Abierto!';
+        } else if (this.floorNightSurvived[this.currentFloor]) {
+          objective = `OBJETIVO: ¡Son las 6:00 AM! Entra por la puerta verde al Piso ${this.currentFloor + 1}.`;
+        } else {
+          objective = 'OBJETIVO: Sobrevive hasta las 6:00 AM para abrir las escaleras.';
+        }
+        this.hudObjectiveText.setText(objective);
+        this.hudCompassText.setText(this.getCompassGuidance());
+
+        const target = this.getLookTarget();
+        if (GameSettings.started && !this.gameOver && !this.victory && !this.isPaused && !this.heliFlight.active) {
+          if (target && target.kind === 'exit_car') {
+            this.hudPromptText.setText(`[E / F] Bajar del coche ${this.inVehicle.colorName}`);
+          } else if (target && target.kind === 'car') {
+            this.hudPromptText.setText(`[E / F] Manejar coche ${target.car.colorName}`);
+          } else if (target && target.kind === 'sewer') {
+            this.hudPromptText.setText('[E / F] Entrar a las Alcantarillas');
+          } else if (target && target.kind === 'helicopter') {
+            this.hudPromptText.setText(
+              this.currentFloor === 4
+                ? '[E / F] Volar en helicóptero de vuelta a la Ciudad (100 km)'
+                : '[E / F] Subir al Helicóptero y volar 100 km a La Otra Isla'
+            );
+          } else if (target && target.kind === 'pickup') {
+            this.hudPromptText.setText('[E / F] Recoger vendaje');
+          } else if (target && target.kind === 'door') {
+            this.hudPromptText.setText('[E / F] Abrir puerta');
+          } else if (target && target.kind === 'locked_stair') {
+            this.hudPromptText.setText('Puerta bloqueada hasta las 6:00 AM');
+          } else if (target && target.kind === 'open_stair') {
+            this.hudPromptText.setText('[E / F] Cruzar puerta abierta');
+          } else {
+            this.hudPromptText.setText('');
+          }
+        } else {
+          this.hudPromptText.setText('');
+        }
+
+        this.hudBannerText.setText(this.statusMessage);
+
+        const g = this.hudGraphics;
+        g.clear();
+
+        if (this.player.hurtFlash > 0) {
+          g.fillStyle(0xdc2626, this.player.hurtFlash * 0.4);
+          g.fillRect(0, 0, VIEW_W, VIEW_H);
+        }
+
+        // Barras de Vida y Estamina
+        const barX = 24;
+        const hpY = VIEW_H - 72;
+        const barW = 240;
+        const barH = 18;
+        g.fillStyle(0x0f172a, 0.9);
+        g.fillRect(barX, hpY, barW, barH);
+        g.fillStyle(0xef4444, 0.95);
+        g.fillRect(barX, hpY, barW * (this.player.hp / this.player.maxHp), barH);
+        g.lineStyle(2, 0xf87171, 0.9);
+        g.strokeRect(barX, hpY, barW, barH);
+
+        const stamY = VIEW_H - 42;
+        g.fillStyle(0x0f172a, 0.9);
+        g.fillRect(barX, stamY, barW, barH);
+        g.fillStyle(this.player.staminaExhausted ? 0x64748b : 0x38bdf8, 0.95);
+        g.fillRect(barX, stamY, barW * (this.player.stamina / this.player.maxStamina), barH);
+        g.lineStyle(2, 0x7dd3fc, 0.9);
+        g.strokeRect(barX, stamY, barW, barH);
+
+        this.hpLabel.setText(`VIDA ${Math.ceil(this.player.hp)}%`);
+        this.stamLabel.setText(`ESTAMINA ${Math.ceil(this.player.stamina)}%`);
+        this.bandageLabel.setText(`VENDAJES: ${this.player.bandages}  [E/F]`);
+
+        // Mira central
+        g.fillStyle(0xffffff, 0.85);
+        g.fillRect(VIEW_W / 2 - 2, VIEW_H / 2 - 2, 4, 4);
+
+        // Cuchilla táctica o tablero de coche / helicóptero en primera persona
+        if (this.heliFlight.active) {
+          g.fillStyle(0x0f172a, 0.88);
+          g.fillRect(0, VIEW_H - 90, VIEW_W, 90);
+          g.fillStyle(0x38bdf8, 0.9);
+          g.fillRect(VIEW_W / 2 - 200, VIEW_H / 2 - 36, 400 * (this.heliFlight.km / 100), 18);
+          g.lineStyle(2, 0xfacc15, 0.95);
+          g.strokeRect(VIEW_W / 2 - 200, VIEW_H / 2 - 36, 400, 18);
+        } else if (this.inVehicle) {
+          g.fillStyle(0x0f172a, 0.92);
+          g.fillRect(0, VIEW_H - 92, VIEW_W, 92);
+          g.lineStyle(3, 0x38bdf8, 0.85);
+          g.strokeCircle(VIEW_W * 0.5, VIEW_H - 18, 66);
+          g.fillStyle(0x334155, 1);
+          g.fillCircle(VIEW_W * 0.5, VIEW_H - 18, 18);
+        } else {
+          const slashOffset = this.player.slashTimer > 0
+            ? Math.sin((1 - this.player.slashTimer / 0.22) * Math.PI)
+            : 0;
+          const bobX = Math.cos(this.player.bobPhase * 0.5) * 8;
+          const bobY = Math.abs(Math.sin(this.player.bobPhase)) * 8;
+
+          const knifeBaseX = VIEW_W * 0.72 + bobX - slashOffset * 135;
+          const knifeBaseY = VIEW_H * 0.84 + bobY - slashOffset * 95;
+
+          g.fillStyle(0xe2e8f0, 1);
+          g.fillTriangle(
+            knifeBaseX, knifeBaseY,
+            knifeBaseX + 34, knifeBaseY - 98,
+            knifeBaseX + 54, knifeBaseY - 80
+          );
+          g.fillStyle(0x1e293b, 1);
+          g.fillRect(knifeBaseX - 8, knifeBaseY - 6, 26, 36);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. INICIALIZACIÓN DE PHASER Y SINCRONIZACIÓN DE MENÚS / BRILLO
+    // =========================================================================
+    const config = {
+      type: Phaser.AUTO,
+      width: VIEW_W,
+      height: VIEW_H,
+      parent: 'game-container',
+      backgroundColor: '#040406',
+      scene: [HorrorGameScene],
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH
+      }
+    };
+
+    const game = new Phaser.Game(config);
+
+    const mainMenu = document.getElementById('main-menu');
+    const btnPlay = document.getElementById('btn-play');
+    const btnPlayOpen = document.getElementById('btn-play-open');
+    const sliderMenu = document.getElementById('brightness-slider');
+    const valMenu = document.getElementById('brightness-value');
+
+    const sliderPause = document.getElementById('pause-brightness-slider');
+    const valPause = document.getElementById('pause-brightness-value');
+    const btnResume = document.getElementById('btn-resume');
+    const btnAdvanceHour = document.getElementById('btn-advance-hour');
+    const btnRestart = document.getElementById('btn-restart');
+
+    const syncBrightness = (newVal) => {
+      const b = parseFloat(newVal);
+      GameSettings.brightness = b;
+      const pct = `${Math.round(b * 100)}%`;
+      sliderMenu.value = b;
+      valMenu.textContent = pct;
+      sliderPause.value = b;
+      valPause.textContent = pct;
+
+      const scene = game.scene.getScene('HorrorGameScene');
+      if (scene && scene.rayCtx) {
+        scene.renderRaycaster(performance.now());
+      }
+    };
+
+    sliderMenu.addEventListener('input', (e) => syncBrightness(e.target.value));
+    sliderPause.addEventListener('input', (e) => syncBrightness(e.target.value));
+
+    const launchGame = (mode) => {
+      GameSettings.startMode = mode;
+      mainMenu.style.display = 'none';
+      const scene = game.scene.getScene('HorrorGameScene');
+      if (scene) {
+        scene.scene.restart();
+        setTimeout(() => {
+          GameSettings.started = true;
+          const activeScene = game.scene.getScene('HorrorGameScene');
+          if (activeScene) {
+            activeScene.audio.init();
+            if (activeScene.input.mouse.requestPointerLock) {
+              try { activeScene.input.mouse.requestPointerLock(); } catch (_) {}
+            }
+          }
+        }, 50);
+      }
+    };
+
+    btnPlay.addEventListener('click', () => launchGame('building'));
+    btnPlayOpen.addEventListener('click', () => launchGame('openworld'));
+
+    btnResume.addEventListener('click', () => {
+      const scene = game.scene.getScene('HorrorGameScene');
+      if (scene) scene.togglePause(false);
+    });
+
+    btnAdvanceHour.addEventListener('click', () => {
+      const scene = game.scene.getScene('HorrorGameScene');
+      if (scene) {
+        scene.advanceOneHour();
+        scene.togglePause(false);
+      }
+    });
+
+    btnRestart.addEventListener('click', () => {
+      const scene = game.scene.getScene('HorrorGameScene');
+      if (scene) scene.returnToMainMenu();
+    });
+  })();
+  </script>
+</body>
+</html>

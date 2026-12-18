@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RealLife — Ciudad, Parque y Pizzería (Pixel Art)</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #1f1712;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      overflow: hidden;
+      font-family: 'Courier New', monospace;
+    }
+    #game-container {
+      position: relative;
+      width: 1024px;
+      height: 640px;
+      max-width: 98vw;
+      max-height: 96vh;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 4px solid #6b4e38;
+      box-shadow: 0 22px 60px rgba(0,0,0,0.75);
+      background: #2b211a;
+    }
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 12px 16px;
+      z-index: 20;
+    }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .hud-bottom { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+    .panel {
+      pointer-events: auto;
+      background: #f5dfb8;
+      border: 3px solid #6e4225;
+      border-radius: 8px;
+      padding: 9px 13px;
+      box-shadow: 0 5px 0 #4a2b17, 0 8px 18px rgba(0,0,0,0.35);
+      color: #3d2414;
+    }
+    .bars-panel { min-width: 235px; }
+    .bar-row { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; font-size: 12px; font-weight: bold; }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-label { width: 76px; }
+    .bar-track { flex: 1; height: 11px; background: #ccb089; border-radius: 4px; overflow: hidden; border: 2px solid #6e4225; }
+    .bar-fill { height: 100%; width: 100%; transition: width 0.2s ease; }
+    #bar-vida { background: #d94848; }
+    #bar-hambre { background: #e08d28; }
+    #bar-energia { background: #3e91d6; }
+    .emotion-badge {
+      display: flex; align-items: center; gap: 7px; margin-top: 7px; padding-top: 6px;
+      border-top: 2px dashed #b89265; font-size: 12px; font-weight: bold;
+    }
+    .info-panel { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 12px; font-weight: bold; }
+    .money-pill {
+      background: #ffe999; border: 2px solid #9c6b1c; padding: 3px 10px;
+      border-radius: 6px; color: #543708; font-size: 13px;
+    }
+    button {
+      pointer-events: auto; cursor: pointer; border: 2px solid #6e4225;
+      background: #fff2d6; color: #3d2414; border-radius: 6px;
+      padding: 5px 9px; font-size: 11px; font-weight: bold; font-family: 'Courier New', monospace;
+      box-shadow: 0 2px 0 #6e4225; transition: transform 0.08s;
+    }
+    button:hover { background: #ffe0a8; transform: translateY(-1px); }
+    button.active { background: #d96b30; color: #fff; border-color: #6e2d10; box-shadow: 0 2px 0 #6e2d10; }
+    .action-btns { display: flex; flex-wrap: wrap; gap: 5px; max-width: 600px; }
+
+    /* Cuadro de diálogo con retrato real de Recuadros.png */
+    #dialogBox {
+      position: fixed;
+      bottom: 76px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 640px;
+      max-width: 94vw;
+      display: none;
+      align-items: center;
+      gap: 16px;
+      z-index: 35;
+      background: #f5dfb8;
+      border: 4px solid #6e4225;
+      border-radius: 8px;
+      padding: 12px 16px;
+      box-shadow: 0 6px 0 #4a2b17, 0 14px 32px rgba(0,0,0,0.6);
+      color: #3d2414;
+    }
+    #portraitCanvas {
+      width: 116px;
+      height: 116px;
+      image-rendering: pixelated;
+      flex-shrink: 0;
+    }
+    #dialogReplies {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    #dialogReplies button {
+      background: #ffe9ba;
+      font-size: 11px;
+      padding: 5px 10px;
+    }
+
+    #toast {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      background: #3d2414; color: #fff2d6;
+      padding: 7px 18px; border-radius: 8px; font-size: 12px; font-weight: bold;
+      pointer-events: none; opacity: 0; transition: opacity 0.25s;
+      border: 2px solid #e0a96d; z-index: 30;
+    }
+    #toast.show { opacity: 1; }
+
+    #interact-hint {
+      position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+      background: #ffe999; color: #3d2414; border: 2px solid #6e4225;
+      border-radius: 6px; padding: 5px 14px; font-size: 12px; font-weight: bold;
+      pointer-events: none; opacity: 0; transition: opacity 0.15s; z-index: 25;
+    }
+    #interact-hint.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="toast">¡Bienvenida a RealLife!</div>
+  <div id="interact-hint">Presiona [E] para interactuar</div>
+
+  <div id="dialogBox">
+    <canvas id="portraitCanvas" width="128" height="128"></canvas>
+    <div style="flex:1;">
+      <div id="dialogName" style="font-size:15px; font-weight:bold; color:#7a3b1e; margin-bottom:6px;">Aldeano</div>
+      <div id="dialogText" style="font-size:13px; line-height:1.45; margin-bottom:6px;">¡Hola!</div>
+      <div id="dialogReplies"></div>
+      <div id="dialogCloseRow" style="text-align:right; margin-top:8px;"><button onclick="closeDialog()">Continuar [E / Esc]</button></div>
+    </div>
+  </div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel bars-panel">
+        <div class="bar-row"><span class="bar-label">❤️ Vida</span><div class="bar-track"><div id="bar-vida" class="bar-fill"></div></div></div>
+        <div class="bar-row"><span class="bar-label">🍕 Hambre</span><div class="bar-track"><div id="bar-hambre" class="bar-fill"></div></div></div>
+        <div class="bar-row"><span class="bar-label">⚡ Energía</span><div class="bar-track"><div id="bar-energia" class="bar-fill"></div></div></div>
+        <div class="emotion-badge">
+          <span id="emotion-icon">😊</span>
+          <span id="emotion-text">Felicidad</span>
+          <span id="state-label" style="margin-left:auto;font-size:10px;background:#e3c494;padding:2px 6px;border-radius:4px;">PARADO</span>
+        </div>
+      </div>
+
+      <div class="panel info-panel">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span id="zone-name">🌳 Ciudad y Parque Central</span>
+          <span class="money-pill" id="money-display">💵 $250</span>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button id="w-sol" class="active" onclick="setWeather('sol')">☀️ Sol</button>
+          <button id="w-lluvia" onclick="setWeather('lluvia')">🌧️ Lluvia</button>
+          <button id="w-nieve" onclick="setWeather('nieve')">❄️ Nieve</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="panel action-btns">
+        <button onclick="triggerAction('correr')" id="btn-correr">🏃 Correr (Shift)</button>
+        <button onclick="triggerAction('salto')">🦘 Saltar (Espacio)</button>
+        <button onclick="triggerAction('agacharse')">🙇 Agacharse (C)</button>
+        <button onclick="triggerAction('sentarse')">🪑 Sentarse (S)</button>
+        <button onclick="triggerAction('saludar')">👋 Saludar (H)</button>
+        <button onclick="triggerAction('interactuar')">✨ Interactuar (E)</button>
+      </div>
+      <div class="panel" style="font-size:11px; line-height:1.35;">
+        <b>Mover:</b> WASD / Flechas &nbsp;|&nbsp; <b>Correr:</b> Shift<br>
+        <b>Puertas / Objetos / Hablar:</b> [E]
+      </div>
+    </div>
+  </div>
+
+<script>
+const state = {
+  vida: 100, hambre: 90, energia: 95, dinero: 250,
+  emocion: 'felicidad', clima: 'sol', zona: 'ciudad',
+  accion: 'parado', runningToggle: false
+};
+
+const portraitsImg = new Image();
+portraitsImg.src = 'assets/portraits.png';
+const portraitPlayerImg = new Image();
+portraitPlayerImg.src = 'assets/portrait_player.png';
+
+function drawDialogPortrait(portraitIdx) {
+  const c = document.getElementById('portraitCanvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 128, 128);
+  if (portraitIdx === 'player') {
+    ctx.drawImage(portraitPlayerImg, 0, 0, 128, 128);
+  } else {
+    const col = portraitIdx % 2, row = Math.floor(portraitIdx / 2);
+    ctx.drawImage(portraitsImg, col * 128, row * 128, 128, 128, 0, 0, 128, 128);
+  }
+}
+
+function openDialog(portraitIdx, name, text, replies = []) {
+  drawDialogPortrait(portraitIdx);
+  document.getElementById('dialogName').textContent = name;
+  document.getElementById('dialogText').textContent = text;
+  const repBox = document.getElementById('dialogReplies');
+  repBox.innerHTML = '';
+  replies.forEach((rep) => {
+    const btn = document.createElement('button');
+    btn.textContent = `💬 ${rep.label}`;
+    btn.onclick = () => {
+      const sc = game.scene.getScene('RealLifeScene');
+      if (sc && rep.playerLine) sc.sayBubble(rep.playerLine);
+      if (rep.effect) rep.effect();
+      updateHUD();
+      // Mostrar brevemente la respuesta de la protagonista con su retrato, luego la reacción del NPC
+      drawDialogPortrait('player');
+      document.getElementById('dialogName').textContent = 'Tú (Vivian)';
+      document.getElementById('dialogText').textContent = rep.playerLine || rep.label;
+      repBox.innerHTML = '';
+      if (rep.npcReply) {
+        const nextBtn = document.createElement('button');
+        nextBtn.textContent = `Ver respuesta de ${name} →`;
+        nextBtn.onclick = () => openDialog(portraitIdx, name, rep.npcReply, []);
+        repBox.appendChild(nextBtn);
+      }
+    };
+    repBox.appendChild(btn);
+  });
+  document.getElementById('dialogBox').style.display = 'flex';
+}
+function closeDialog() { document.getElementById('dialogBox').style.display = 'none'; }
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function updateHUD() {
+  document.getElementById('bar-vida').style.width = `${Math.max(0, Math.min(100, state.vida))}%`;
+  document.getElementById('bar-hambre').style.width = `${Math.max(0, Math.min(100, state.hambre))}%`;
+  document.getElementById('bar-energia').style.width = `${Math.max(0, Math.min(100, state.energia))}%`;
+  document.getElementById('money-display').textContent = `💵 $${state.dinero}`;
+  const emo = { felicidad: ['😊', 'Felicidad'], tristeza: ['😢', 'Tristeza'], enojo: ['😠', 'Enojo'] }[state.emocion];
+  document.getElementById('emotion-icon').textContent = emo[0];
+  document.getElementById('emotion-text').textContent = emo[1];
+  document.getElementById('state-label').textContent = state.accion.toUpperCase();
+  document.getElementById('zone-name').textContent = state.zona === 'pizzeria' ? '🍕 Pizzería Bella (Interior)' : '🌳 Ciudad y Parque Central';
+  document.getElementById('btn-correr').classList.toggle('active', state.runningToggle);
+}
+
+function setWeather(w) {
+  state.clima = w;
+  ['sol', 'lluvia', 'nieve'].forEach(k => document.getElementById('w-' + k).classList.toggle('active', k === w));
+  state.emocion = w === 'lluvia' ? 'tristeza' : 'felicidad';
+  showToast(w === 'lluvia' ? '🌧️ Lluvia' : w === 'nieve' ? '❄️ Nieve' : '☀️ Sol');
+  updateHUD();
+}
+
+function triggerAction(act) {
+  const sc = game.scene.getScene('RealLifeScene');
+  if (act === 'correr') { state.runningToggle = !state.runningToggle; updateHUD(); return; }
+  if (act === 'salto' && sc) { sc.doJump(); return; }
+  if (act === 'interactuar' && sc) { sc.doInteract(); return; }
+  state.accion = act;
+  if (act === 'sentarse') { state.energia = Math.min(100, state.energia + 15); showToast('🪑 Descansando (+Energía)'); }
+  if (act === 'saludar' && sc) { sc.sayBubble('¡Hola! 👋'); showToast('👋 ¡Saludando!'); }
+  updateHUD();
+}
+
+class RealLifeScene extends Phaser.Scene {
+  constructor() { super('RealLifeScene'); }
+
+  init(data) {
+    this.zona = (data && data.zona) || state.zona || 'ciudad';
+    this.spawnX = (data && data.x) || 640;
+    this.spawnY = (data && data.y) || 760;
+    state.zona = this.zona;
+  }
+
+  preload() {
+    if (!this.textures.exists('vivian_player')) {
+      this.load.spritesheet('vivian_player', 'assets/player_stardew.png', { frameWidth: 64, frameHeight: 128 });
+    }
+    ['npc_pizzero', 'npc_mesero', 'npc_barista', 'npc_vecino'].forEach(k => {
+      if (!this.textures.exists(k)) {
+        this.load.spritesheet(k, `assets/${k}.png`, { frameWidth: 64, frameHeight: 128 });
+      }
+    });
+    const imgs = [
+      'tile_grass', 'tile_grass_flowers', 'tile_cobble', 'tile_asphalt',
+      'tile_crosswalk_v', 'tile_crosswalk_h', 'tile_checker', 'tile_brick',
+      'park_0', 'park_1', 'park_2', 'park_3', 'park_5', 'park_6', 'park_7',
+      'park_11', 'park_12', 'park_13', 'park_14', 'park_15', 'park_16',
+      'park_19', 'park_21', 'park_22', 'park_24', 'park_27', 'park_29',
+      'bldg_0', 'bldg_1', 'bldg_2', 'bldg_3', 'bldg_4', 'bldg_5',
+      'piz_0', 'piz_1', 'piz_2', 'piz_3', 'piz_4', 'piz_5', 'piz_6',
+      'piz_7', 'piz_10', 'piz_11', 'piz_12', 'piz_13', 'piz_18', 'piz_19',
+      'piz_20', 'piz_22', 'piz_23'
+    ];
+    imgs.forEach(k => {
+      if (!this.textures.exists(k)) this.load.image(k, `assets/${k}.png`);
+    });
+  }
+
+  create() {
+    this.createAnims();
+    this.solids = this.physics.add.staticGroup();
+    this.interactables = [];
+    this.npcs = [];
+    this.glows = [];
+    this.facing = 'down';
+    this.jumpOffset = 0;
+    this.jumpVel = 0;
+    this.needTimer = 0;
+    this.bubbleTimer = 0;
+
+    if (this.zona === 'ciudad') this.buildCiudadParque();
+    else this.buildPizzeria();
+
+    this.shadow = this.add.ellipse(this.spawnX, this.spawnY - 2, 34, 11, 0x000000, 0.34).setDepth(18);
+    this.player = this.physics.add.sprite(this.spawnX, this.spawnY, 'vivian_player', 0)
+      .setOrigin(0.5, 1).setScale(0.95).setDepth(20);
+    this.player.setCollideWorldBounds(true);
+    this.player.body.setSize(34, 18).setOffset(15, 108);
+
+    this.physics.add.collider(this.player, this.solids);
+    this.cameras.main.startFollow(this.player, true, 0.16, 0.16);
+
+    this.bubbleText = this.add.text(this.spawnX, this.spawnY - 125, '', {
+      fontFamily: 'Courier New', fontSize: '12px', fontStyle: 'bold',
+      color: '#3d2414', backgroundColor: '#f5dfb8', padding: { x: 8, y: 4 }
+    }).setOrigin(0.5).setDepth(35).setVisible(false);
+
+    this.weatherGfx = this.add.graphics().setScrollFactor(0).setDepth(40);
+    this.drops = Array.from({ length: 80 }, () => ({
+      x: Phaser.Math.Between(0, 1024), y: Phaser.Math.Between(0, 640), s: Phaser.Math.Between(60, 380)
+    }));
+
+    this.keys = this.input.keyboard.addKeys({
+      up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT',
+      w: 'W', a: 'A', s: 'S', d: 'D',
+      shift: 'SHIFT', space: 'SPACE', e: 'E', c: 'C', h: 'H', esc: 'ESC'
+    });
+
+    updateHUD();
+    showToast(this.zona === 'pizzeria' ? '🍕 Entraste a Pizzería Bella' : '🌳 Ciudad y Parque Central');
+  }
+
+  createAnims() {
+    const mk = (key, sheet, start, end, frameRate) => {
+      if (!this.anims.exists(key)) {
+        this.anims.create({
+          key, frames: this.anims.generateFrameNumbers(sheet, { start, end }),
+          frameRate, repeat: -1
+        });
+      }
+    };
+    // Protagonista (4 filas x 4 frames: 0:down, 1:right, 2:left, 3:up)
+    mk('p_down',  'vivian_player', 0,  3,  8);
+    mk('p_right', 'vivian_player', 4,  7,  8);
+    mk('p_left',  'vivian_player', 8,  11, 8);
+    mk('p_up',    'vivian_player', 12, 15, 8);
+
+    // NPCs: 4 filas x 4 frames (0:down, 1:right, 2:left, 3:up)
+    ['npc_pizzero', 'npc_mesero', 'npc_barista', 'npc_vecino'].forEach(k => {
+      mk(k + '_down',  k, 0,  3,  6);
+      mk(k + '_right', k, 4,  7,  6);
+      mk(k + '_left',  k, 8,  11, 6);
+      mk(k + '_up',    k, 12, 15, 6);
+    });
+  }
+
+  addProp(x, y, tex, scale = 1, bw = null, bh = null, offsetY = 0.25) {
+    const sp = this.add.image(x, y, tex).setScale(scale).setDepth(Math.floor(y / 10));
+    const w = bw || sp.displayWidth * 0.78;
+    const h = bh || sp.displayHeight * 0.34;
+    const box = this.add.rectangle(x, y + sp.displayHeight * offsetY, w, h, 0, 0);
+    this.physics.add.existing(box, true);
+    this.solids.add(box);
+    return sp;
+  }
+
+  addNPC(x, y, tex, portraitIdx, name, phrase, canWander = true, replies = []) {
+    const sp = this.add.sprite(x, y, tex, 0).setOrigin(0.5, 1).setScale(0.95).setDepth(Math.floor(y / 10) + 1);
+    const lbl = this.add.text(x, y - 122, name, {
+      fontFamily: 'Courier New', fontSize: '11px', fontStyle: 'bold',
+      color: '#3d2414', backgroundColor: 'rgba(245,223,184,0.92)', padding: { x: 4, y: 1 }
+    }).setOrigin(0.5).setDepth(25);
+    this.npcs.push({ sp, lbl, tex, ox: x, oy: y, vx: canWander ? 34 : 0, vy: 0, timer: 2, canWander });
+    this.interactables.push({
+      x, y: y - 24, r: 85, label: `Hablar con ${name}`,
+      action: () => { openDialog(portraitIdx, name, phrase, replies); state.emocion = 'felicidad'; updateHUD(); }
+    });
+  }
+
+  sayBubble(txt) {
+    this.bubbleText.setText(txt).setVisible(true);
+    this.bubbleTimer = 2.5;
+  }
+  doJump() { if (this.jumpOffset === 0) this.jumpVel = -260; }
+  doInteract() {
+    if (document.getElementById('dialogBox').style.display === 'flex') { closeDialog(); return; }
+    const near = this.interactables.find(o => Math.hypot(o.x - this.player.x, o.y - this.player.y) < o.r);
+    if (near) near.action();
+  }
+
+  // ===================== MAPA 1: CIUDAD + PARQUE CENTRAL =====================
+  buildCiudadParque() {
+    const W = 1920, H = 1216; // Múltiplos de 64px (30x19)
+    this.physics.world.setBounds(0, 0, W, H);
+    this.cameras.main.setBounds(0, 0, W, H);
+
+    // Suelo de césped (parque) y adoquín (plaza central + ciudad derecha)
+    this.add.tileSprite(640, 480, 1280, 960, 'tile_grass').setDepth(0);
+    this.add.tileSprite(640, 576, 832, 384, 'tile_cobble').setDepth(1);
+    this.add.tileSprite(1600, 480, 640, 960, 'tile_cobble').setDepth(1);
+    // Calle asfaltada abajo + paso de cebra
+    this.add.tileSprite(W / 2, 1088, W, 256, 'tile_asphalt').setDepth(1);
+    for (let cx = 544; cx <= 672; cx += 64) {
+      this.add.image(cx, 1024, 'tile_crosswalk_v').setDepth(2);
+      this.add.image(cx, 1088, 'tile_crosswalk_v').setDepth(2);
+      this.add.image(cx, 1152, 'tile_crosswalk_v').setDepth(2);
+    }
+    // Parches de flores en el césped
+    [[192, 320], [320, 768], [896, 320], [1024, 768]].forEach(([fx, fy]) => {
+      this.add.image(fx, fy, 'tile_grass_flowers').setDepth(1);
+    });
+
+    // Árboles del parque (3 variantes de entorno2.png)
+    [[100, 140], [280, 120], [980, 130], [1160, 140], [90, 520], [1150, 520], [110, 860], [1140, 860]].forEach(([x, y], i) => {
+      this.addProp(x, y, `park_${i % 3}`, 1.15, 44, 28, 0.35);
+    });
+    // Arbustos floridos y jardineras
+    [[230, 400], [450, 400], [830, 400], [1040, 400], [240, 790], [1030, 790]].forEach(([x, y], i) => {
+      this.addProp(x, y, i % 2 === 0 ? 'park_5' : 'park_3', 1.1, 50, 22);
+    });
+    this.addProp(450, 790, 'park_27', 1.1, 72, 24);
+    this.addProp(830, 790, 'park_27', 1.1, 72, 24);
+
+    // Glorieta, Fuente, Juegos (Resbaladilla + Columpios) y Carrito de Cupcakes
+    this.addProp(640, 240, 'park_12', 1.15, 130, 50, 0.28);
+    this.addProp(640, 560, 'park_11', 1.15, 138, 66, 0.16);
+    this.interactables.push({
+      x: 640, y: 635, r: 95, label: 'Refrescarse en la Fuente',
+      action: () => { state.emocion = 'felicidad'; updateHUD(); showToast('⛲ ¡El agua del parque es súper fresca!'); }
+    });
+
+    this.addProp(240, 250, 'park_13', 1.0, 96, 48, 0.25); // Resbaladilla
+    this.addProp(410, 240, 'park_14', 1.0, 140, 46, 0.28); // Columpios
+    this.interactables.push({
+      x: 330, y: 315, r: 95, label: 'Jugar en el Parque',
+      action: () => { state.energia = Math.max(0, state.energia - 6); state.emocion = 'felicidad'; updateHUD(); showToast('🎠 ¡Qué divertido!'); }
+    });
+
+    this.addProp(1000, 270, 'park_15', 1.05, 100, 44, 0.25); // Carrito cupcakes
+    this.interactables.push({
+      x: 1000, y: 335, r: 90, label: 'Comprar Cupcake ($10)',
+      action: () => {
+        if (state.dinero >= 10) { state.dinero -= 10; state.hambre = Math.min(100, state.hambre + 25); updateHUD(); showToast('🧁 ¡Cupcake dulce (+25 Hambre)!'); }
+        else showToast('❌ No tienes $10');
+      }
+    });
+
+    // Bancas, faroles y bici-estacionamiento
+    this.addProp(380, 680, 'park_19', 1.05, 92, 26);
+    this.addProp(900, 680, 'park_19', 1.05, 92, 26);
+    this.addProp(1220, 860, 'park_21', 1.05, 95, 36); // Mesa picnic
+    this.addProp(1400, 860, 'park_22', 1.05, 90, 34); // Bici
+    [[180, 640], [450, 560], [830, 560], [1100, 640], [1340, 740], [1820, 740]].forEach(([x, y]) => {
+      this.addProp(x, y, 'park_16', 1.05, 22, 18, 0.36);
+      this.glows.push(this.add.circle(x, y - 34, 28, 0xffe28a, 0.24).setDepth(24));
+    });
+
+    // PEQUEÑA CIUDAD (Edificios reales de entorno3.png + Pizzería Bella para entrar!)
+    this.addProp(1420, 200, 'bldg_1', 0.95, 260, 100, 0.28);
+    this.addProp(1750, 200, 'bldg_2', 0.95, 260, 100, 0.28);
+    this.addProp(1750, 560, 'bldg_5', 0.95, 260, 100, 0.28);
+
+    // Edificio principal de Pizzería Bella (bldg_0)
+    this.addProp(1450, 560, 'bldg_0', 1.0, 280, 110, 0.28);
+    this.add.text(1450, 712, '🍕 ENTRAR A PIZZERÍA [E]', {
+      fontFamily: 'Courier New', fontSize: '12px', fontStyle: 'bold', color: '#3d2414', backgroundColor: '#ffe999', padding: { x: 8, y: 3 }
+    }).setOrigin(0.5).setDepth(25);
+    this.interactables.push({
+      x: 1450, y: 716, r: 85, label: 'Entrar a la Pizzería',
+      action: () => this.scene.restart({ zona: 'pizzeria', x: 704, y: 770 })
+    });
+
+    // Vecinos en el parque y la ciudad con respuestas interactivas
+    this.addNPC(520, 720, 'npc_vecino', 3, 'Mateo', '¡El parque quedó hermoso! ¿Qué te parece la fuente y los juegos?', true, [
+      { label: '¡Me encanta el parque!', playerLine: '¡Está súper bonito y acogedor!', npcReply: '¡Verdad que sí! Y si caminas al este llegarás a la Pizzería Bella.', effect: () => { state.emocion = 'felicidad'; } },
+      { label: '¿Dónde puedo comer?', playerLine: 'Tengo un poco de hambre, ¿qué recomiendas?', npcReply: 'Puedes comprar un cupcake aquí en el carrito rosa o entrar a la Pizzería Bella al este.' }
+    ]);
+    this.addNPC(1320, 750, 'npc_mesero', 1, 'Carlos', '¡Hola! Soy mesero en Pizzería Bella. ¿Vas a pasar a comer algo?', true, [
+      { label: '¡Sí, quiero pizza!', playerLine: '¡Claro! La pizza recién horneada suena deliciosa.', npcReply: '¡Excelente! Solo acércate a la puerta y presiona [E] para entrar.' },
+      { label: 'Solo estoy paseando', playerLine: 'Solo doy una vuelta por la ciudad por ahora.', npcReply: '¡Disfruta el paseo! Aquí estaremos cuando gustes pasar.' }
+    ]);
+  }
+
+  // ===================== MAPA 2: INTERIOR DE LA PIZZERÍA =====================
+  buildPizzeria() {
+    const W = 1408, H = 896; // 22x14 baldosas
+    this.physics.world.setBounds(0, 0, W, H);
+    this.cameras.main.setBounds(0, 0, W, H);
+
+    this.add.tileSprite(W / 2, 96, W, 192, 'tile_brick').setDepth(0);
+    this.add.tileSprite(W / 2, 544, W, 704, 'tile_checker').setDepth(0);
+
+    for (let lx = 96; lx < W; lx += 128) {
+      this.glows.push(this.add.circle(lx, 32, 16, 0xffe48f, 0.35).setDepth(24));
+    }
+
+    // Cocina y Horno de Pizza (piz_0 y piz_1)
+    this.addProp(240, 220, 'piz_0', 1.0, 145, 70, 0.28);
+    this.glows.push(this.add.circle(240, 225, 34, 0xff9436, 0.32).setDepth(24));
+    this.interactables.push({
+      x: 240, y: 315, r: 90, label: 'Comer Pizza Recién Horneada',
+      action: () => { state.hambre = Math.min(100, state.hambre + 35); updateHUD(); showToast('🍕 ¡Pizza a la leña (+35 Hambre)!'); }
+    });
+    this.addProp(470, 225, 'piz_1', 1.0, 195, 75, 0.26);
+
+    // Barra de Malteadas (piz_2) + plantas y cajas de pizza
+    this.addProp(970, 225, 'piz_2', 1.05, 210, 75, 0.25);
+    this.interactables.push({
+      x: 970, y: 315, r: 90, label: 'Tomar Malteada ($12)',
+      action: () => {
+        if (state.dinero >= 12) { state.dinero -= 12; state.energia = Math.min(100, state.energia + 30); updateHUD(); showToast('🥤 ¡Malteada (+30 Energía)!'); }
+        else showToast('❌ No tienes $12');
+      }
+    });
+    this.addProp(1260, 240, 'piz_23', 1.0, 44, 30, 0.25);
+    this.addProp(70, 240, 'piz_23', 1.0, 44, 30, 0.25);
+
+    // Cabinas de cuero (piz_5 / piz_6) y sillones
+    this.addProp(135, 480, 'piz_5', 1.0, 82, 65, 0.25);
+    this.addProp(135, 690, 'piz_5', 1.0, 82, 65, 0.25);
+    this.addProp(1270, 480, 'piz_6', 1.0, 82, 65, 0.25);
+    this.addProp(1270, 690, 'piz_6', 1.0, 82, 65, 0.25);
+
+    // Mesas con manteles a cuadros (piz_4, piz_7) y mesas de madera (piz_10, piz_11)
+    this.addProp(440, 460, 'piz_4', 0.95, 165, 75, 0.22);
+    this.addProp(720, 450, 'piz_7', 0.95, 140, 55, 0.22);
+    this.addProp(1010, 460, 'piz_10', 0.95, 60, 65, 0.22);
+    this.addProp(440, 680, 'piz_11', 0.95, 60, 65, 0.22);
+    this.addProp(1000, 680, 'piz_4', 0.95, 165, 75, 0.22);
+
+    // Recepción (piz_13) y cajas de pizza (piz_20)
+    this.addProp(900, 795, 'piz_13', 1.0, 120, 48, 0.22);
+    this.addProp(1120, 800, 'piz_20', 0.95, 60, 32, 0.2);
+    this.interactables.push({
+      x: 900, y: 745, r: 85, label: 'Trabajar en Recepción (+$35)',
+      action: () => { state.dinero += 35; state.energia = Math.max(0, state.energia - 10); updateHUD(); showToast('💵 ¡Atendiste clientes (+$35)!'); }
+    });
+
+    // Puerta de salida a la Ciudad
+    this.add.rectangle(704, 864, 120, 40, 0x59331d).setStrokeStyle(3, 0xffe999).setDepth(5);
+    this.add.text(704, 828, '🚪 SALIR A LA CIUDAD [E]', {
+      fontFamily: 'Courier New', fontSize: '12px', fontStyle: 'bold', color: '#3d2414', backgroundColor: '#ffe999', padding: { x: 8, y: 3 }
+    }).setOrigin(0.5).setDepth(25);
+    this.interactables.push({
+      x: 704, y: 845, r: 85, label: 'Salir a la Ciudad y Parque',
+      action: () => this.scene.restart({ zona: 'ciudad', x: 1450, y: 740 })
+    });
+
+    // Gatitos durmiendo (piz_18, piz_19) + Chef, Mesero, Barista y Vecino con sus retratos y respuestas!
+    this.add.image(615, 250, 'piz_18').setScale(0.9).setDepth(24);
+    this.addNPC(340, 320, 'npc_pizzero', 0, 'Chef Luigi', '¡Benvenuta! Las pizzas están saliendo calientitas del horno de ladrillo. ¿Cuál prefieres?', false, [
+      { label: '🍕 Quiero una de pepperoni ($8)', playerLine: '¡Una de pepperoni por favor, Chef!', npcReply: '¡Mamma mia, marcha una bien crujiente! (+30 Hambre)', effect: () => { if (state.dinero >= 8) { state.dinero -= 8; state.hambre = Math.min(100, state.hambre + 30); showToast('🍕 ¡Comiste pizza de pepperoni!'); } else showToast('❌ No tienes $8'); } },
+      { label: '👏 ¡Huele delicioso!', playerLine: '¡Qué aroma tan increíble tiene este horno!', npcReply: '¡Grazie! El secreto es la masa reposada y la leña del valle.' }
+    ]);
+    this.addNPC(580, 580, 'npc_mesero', 1, 'Mesero Carlos', '¡Bienvenida a Pizzería Bella! ¿Te tomo la orden o prefieres buscar mesa?', true, [
+      { label: '🪑 Buscaré una mesa', playerLine: 'Gracias Carlos, me sentaré cerca de las cabinas.', npcReply: '¡Perfecto! Avísame si necesitas algo más.' },
+      { label: '💵 ¿Hay trabajo disponible?', playerLine: '¿Necesitan ayuda atendiendo en recepción?', npcReply: '¡Siempre! Acércate al mostrador de recepción abajo y presiona [E] para ganar $35.' }
+    ]);
+    this.addNPC(970, 310, 'npc_barista', 2, 'Barista Ana', '¡Hola! Preparo malteadas de fresa, vainilla y café helado. ¿Te animas por una?', false, [
+      { label: '🥤 Sí, una de fresa ($12)', playerLine: '¡Dame una malteada de fresa, por favor!', npcReply: '¡Aquí tienes, recién batida con crema! (+30 Energía)', effect: () => { if (state.dinero >= 12) { state.dinero -= 12; state.energia = Math.min(100, state.energia + 30); showToast('🥤 ¡Malteada de fresa!'); } else showToast('❌ No tienes $12'); } },
+      { label: '👋 Solo pasaba a saludar', playerLine: '¡Hola Ana! Qué bonita se ve la barra hoy.', npcReply: '¡Gracias! Que tengas un día súper lindo.' }
+    ]);
+    this.addNPC(330, 700, 'npc_vecino', 3, 'Mateo', '¡Esta pizzería es mi lugar favorito de todo el pueblo! ¿Viste al gatito dormido?', true, [
+      { label: '🐱 ¡Sí, es adorable!', playerLine: '¡Está dormidito junto al mostrador!', npcReply: 'Siempre duerme ahí porque le llega el calorcito del horno.' },
+      { label: '🍕 ¿Qué pizza recomiendas?', playerLine: '¿Cuál es tu pizza favorita de aquí?', npcReply: '¡La del Chef Luigi recién salida del horno nunca falla!' }
+    ]);
+  }
+
+  update(_, delta) {
+    if (!this.player || !this.keys) return;
+    const dt = delta / 1000;
+    const dialogOpen = document.getElementById('dialogBox').style.display === 'flex';
+    if (Phaser.Input.Keyboard.JustDown(this.keys.esc) && dialogOpen) closeDialog();
+
+    this.needTimer += dt;
+    if (this.needTimer >= 3.5) {
+      this.needTimer = 0;
+      state.hambre = Math.max(0, state.hambre - 1.2);
+      state.energia = Math.max(0, state.energia - (state.runningToggle ? 2 : 0.6));
+      updateHUD();
+    }
+
+    let vx = 0, vy = 0;
+    if (!dialogOpen) {
+      if (this.keys.left.isDown || this.keys.a.isDown) { vx -= 1; this.facing = 'left'; }
+      if (this.keys.right.isDown || this.keys.d.isDown) { vx += 1; this.facing = 'right'; }
+      if (this.keys.up.isDown || this.keys.w.isDown) { vy -= 1; if (vx === 0) this.facing = 'up'; }
+      if (this.keys.down.isDown || this.keys.s.isDown) { vy += 1; if (vx === 0) this.facing = 'down'; }
+      if (Phaser.Input.Keyboard.JustDown(this.keys.space)) this.doJump();
+      if (Phaser.Input.Keyboard.JustDown(this.keys.c)) triggerAction('agacharse');
+      if (Phaser.Input.Keyboard.JustDown(this.keys.h)) triggerAction('saludar');
+    }
+    if (Phaser.Input.Keyboard.JustDown(this.keys.e)) this.doInteract();
+
+    const running = (this.keys.shift.isDown || state.runningToggle) && state.energia > 2 && (vx !== 0 || vy !== 0);
+    if (this.jumpOffset < 0 || this.jumpVel < 0) {
+      this.jumpOffset += this.jumpVel * dt;
+      this.jumpVel += 680 * dt;
+      if (this.jumpOffset >= 0) { this.jumpOffset = 0; this.jumpVel = 0; }
+    }
+
+    if (vx !== 0 || vy !== 0) {
+      const len = Math.hypot(vx, vy);
+      const spd = running ? 275 : 180;
+      this.player.setVelocity((vx / len) * spd, (vy / len) * spd);
+      state.accion = running ? 'corriendo' : 'caminando';
+      this.player.anims.play('p_' + this.facing, true);
+      this.player.anims.timeScale = running ? 1.5 : 1;
+    } else {
+      this.player.setVelocity(0, 0);
+      if (['caminando', 'corriendo'].includes(state.accion)) state.accion = 'parado';
+      this.player.anims.stop();
+      const idleFrames = { down: 0, right: 4, left: 8, up: 12 };
+      this.player.setFrame(idleFrames[this.facing]);
+    }
+
+    this.player.setDepth(Math.floor(this.player.y / 10) + 1);
+    this.shadow.setPosition(this.player.x, this.player.y - 2);
+    const jumpScale = this.jumpOffset < -2 ? 1.04 : 1;
+    this.player.setScale(0.95 * jumpScale, (state.accion === 'agachado' ? 0.72 : 0.95) * jumpScale);
+
+    if (this.bubbleTimer > 0) {
+      this.bubbleTimer -= dt;
+      this.bubbleText.setPosition(this.player.x, this.player.y - 125);
+      if (this.bubbleTimer <= 0) this.bubbleText.setVisible(false);
+    }
+
+    // NPCs con 4 direcciones y 4 frames de animación!
+    this.npcs.forEach((n) => {
+      if (!n.canWander) { n.sp.setFrame(0); return; }
+      n.timer -= dt;
+      if (n.timer <= 0) {
+        n.timer = Phaser.Math.FloatBetween(1.4, 3.0);
+        const pickDir = Phaser.Math.Between(0, 4);
+        if (pickDir === 0) { n.vx = 0; n.vy = 0; }
+        else if (pickDir === 1) { n.vx = 40; n.vy = 0; }
+        else if (pickDir === 2) { n.vx = -40; n.vy = 0; }
+        else if (pickDir === 3) { n.vx = 0; n.vy = 32; }
+        else { n.vx = 0; n.vy = -32; }
+      }
+      n.sp.x = Phaser.Math.Clamp(n.sp.x + n.vx * dt, n.ox - 75, n.ox + 75);
+      n.sp.y = Phaser.Math.Clamp(n.sp.y + n.vy * dt, n.oy - 55, n.oy + 55);
+      if (Math.abs(n.vx) > Math.abs(n.vy) && Math.abs(n.vx) > 2) {
+        n.sp.anims.play(n.vx > 0 ? n.tex + '_right' : n.tex + '_left', true);
+      } else if (Math.abs(n.vy) > 2) {
+        n.sp.anims.play(n.vy > 0 ? n.tex + '_down' : n.tex + '_up', true);
+      } else {
+        n.sp.anims.stop();
+        n.sp.setFrame(0);
+      }
+      n.lbl.setPosition(n.sp.x, n.sp.y - 122);
+      n.sp.setDepth(Math.floor(n.sp.y / 10) + 1);
+    });
+
+    this.glows.forEach((g, idx) => g.setAlpha(0.28 + Math.sin(this.time.now * 0.005 + idx) * 0.12));
+
+    const near = !dialogOpen && this.interactables.find(o => Math.hypot(o.x - this.player.x, o.y - this.player.y) < o.r);
+    const hint = document.getElementById('interact-hint');
+    if (near) { hint.textContent = `Presiona [E]: ${near.label}`; hint.classList.add('show'); }
+    else hint.classList.remove('show');
+
+    this.weatherGfx.clear();
+    if (state.clima === 'lluvia') {
+      this.weatherGfx.fillStyle(0x284b6b, 0.16).fillRect(0, 0, 1024, 640);
+      this.weatherGfx.lineStyle(2, 0xa8d5f7, 0.85);
+      this.drops.forEach(d => {
+        d.y += d.s * dt; d.x -= 60 * dt;
+        if (d.y > 640) { d.y = -10; d.x = Phaser.Math.Between(0, 1100); }
+        this.weatherGfx.lineBetween(d.x, d.y, d.x - 4, d.y + 14);
+      });
+    } else if (state.clima === 'nieve') {
+      this.weatherGfx.fillStyle(0xd9ecff, 0.14).fillRect(0, 0, 1024, 640);
+      this.weatherGfx.fillStyle(0xffffff, 0.9);
+      this.drops.forEach(d => {
+        d.y += (d.s * 0.3) * dt;
+        if (d.y > 640) { d.y = -10; d.x = Phaser.Math.Between(0, 1024); }
+        this.weatherGfx.fillCircle(d.x, d.y, 2.5);
+      });
+    }
+  }
+}
+
+const game = new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game-container',
+  width: 1024,
+  height: 640,
+  pixelArt: true,
+  roundPixels: true,
+  physics: { default: 'arcade', arcade: { debug: false } },
+  scene: [RealLifeScene]
+});
+</script>
+</body>
+</html>

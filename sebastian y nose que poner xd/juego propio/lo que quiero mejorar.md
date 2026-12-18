@@ -1,0 +1,1 @@
+que las piezas esten al fianl de las columnas o que aparezcan en la misma columna, que se pueda seleccionar los generales antes de la partida,  que la ia sea pocional, que te pidan los resquisitos se cumplan si o si se cumplan, que se cumplan las otraS MECANICAS.°

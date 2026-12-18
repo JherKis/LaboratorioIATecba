@@ -1,0 +1,1 @@
+uvo un caballero que fue desterrado de su reino que vago por el bosque derrotando monstruos asta que llego a una aldea casi avandonada por los monstruos que avian 

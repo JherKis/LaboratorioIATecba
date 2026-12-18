@@ -1,0 +1,2911 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Caballero del Vacío</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #050811;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+    }
+    .font-title {
+      font-family: 'Cinzel', serif;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+    .hk-btn {
+      font-family: 'Cinzel', serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+      border: 1px solid rgba(226, 232, 240, 0.45);
+      color: #f8fafc;
+      border-radius: 9999px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .hk-btn:hover {
+      background: linear-gradient(180deg, rgba(51, 65, 85, 0.98) 0%, rgba(30, 41, 59, 0.98) 100%);
+      border-color: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 0 22px rgba(186, 230, 253, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transform: translateY(-1px);
+    }
+    .hk-btn:active {
+      transform: translateY(1px);
+    }
+    .notch-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      border: 1.5px solid rgba(148, 163, 184, 0.7);
+      background: rgba(15, 23, 42, 0.85);
+      transition: all 0.16s ease;
+    }
+    .notch-dot.filled {
+      background: radial-gradient(circle at 35% 35%, #ffffff, #7dd3fc 60%, #0284c7 100%);
+      border-color: #e0f2fe;
+      box-shadow: 0 0 9px rgba(125, 211, 252, 0.85);
+    }
+    .notch-dot.over {
+      background: #f43f5e;
+      border-color: #fda4af;
+      box-shadow: 0 0 10px #f43f5e;
+    }
+    .touch-btn {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(203, 213, 225, 0.38);
+      color: #f1f5f9;
+      backdrop-filter: blur(6px);
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    .touch-btn:active {
+      background: rgba(125, 211, 252, 0.38);
+      border-color: rgba(255, 255, 255, 0.85);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.6); border-radius: 999px; }
+  </style>
+</head>
+<body>
+
+  <!-- Canvas Principal 100vw x 100vh -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD Minimalista Superior -->
+  <div id="hud" class="fixed top-0 left-0 right-0 z-10 pointer-events-none p-3 sm:p-5 flex items-start justify-between gap-2 hidden">
+    <!-- Izquierda: Orbe de Alma + Máscaras + Geo + Llaves -->
+    <div class="flex items-start gap-3">
+      <!-- Orbe de Alma -->
+      <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-slate-200/80 bg-slate-950/90 overflow-hidden shadow-[0_0_20px_rgba(0,0,0,0.85)] shrink-0">
+        <div id="soulFill" class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-slate-100 via-sky-100 to-white transition-all duration-150" style="height: 66%; box-shadow: 0 -4px 16px rgba(255,255,255,0.75);"></div>
+        <div class="absolute inset-0 rounded-full ring-2 ring-inset ring-slate-950/60"></div>
+        <div id="soulText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-slate-900 drop-shadow-[0_1px_2px_rgba(255,255,255,0.9)]">66</div>
+      </div>
+
+      <!-- Máscaras, Geo, Llaves y Zona -->
+      <div class="flex flex-col gap-2 pt-0.5">
+        <div id="masksContainer" class="flex flex-wrap items-center gap-1.5 max-w-[240px] sm:max-w-[360px]"></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/75 border border-slate-400/25 text-xs font-semibold shadow">
+            <span class="text-sky-300">◆</span>
+            <span id="geoDisplay" class="text-slate-100 tracking-wide">0</span>
+          </div>
+          <div class="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/75 border border-amber-400/30 text-[11px] text-amber-200 shadow">
+            <span>🗝</span><span id="simpleKeyDisplay">1</span>
+            <span class="text-slate-500 mx-0.5">|</span>
+            <span>🔑</span><span id="loveKeyDisplay" class="text-rose-200">0</span>
+          </div>
+          <div id="zoneBadge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-950/65 border border-slate-500/25 text-[11px] uppercase tracking-[0.14em] text-slate-300">
+            <span id="zoneDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="zoneName">Cruce Olvidado</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Derecha: Botones rápidos (Mapa, Audio, Pausa) -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="mapBtn" title="Mapa (M / Tab)" class="px-3 py-1.5 rounded-full bg-slate-950/80 hover:bg-slate-800/90 border border-slate-400/35 text-xs tracking-wider uppercase text-slate-100 flex items-center gap-1.5 shadow-lg">
+        <span>🗺</span><span class="hidden sm:inline">Mapa (M)</span>
+      </button>
+      <button id="muteBtn" title="Silenciar / Activar Audio" class="w-9 h-9 rounded-full bg-slate-950/80 hover:bg-slate-800/90 border border-slate-400/35 text-sm flex items-center justify-center shadow-lg">
+        🔊
+      </button>
+      <button id="pauseBtn" title="Pausa (Esc)" class="w-9 h-9 rounded-full bg-slate-950/80 hover:bg-slate-800/90 border border-slate-400/35 text-xs font-bold flex items-center justify-center shadow-lg">
+        ❚❚
+      </button>
+    </div>
+  </div>
+
+  <!-- Aviso de Zona al entrar -->
+  <div id="zoneBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none opacity-0 transition-opacity duration-500 text-center">
+    <div class="h-px w-48 mx-auto bg-gradient-to-r from-transparent via-slate-200/70 to-transparent mb-1"></div>
+    <div id="zoneBannerText" class="font-title text-xl sm:text-2xl tracking-[0.26em] text-slate-100 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] uppercase">Cruce Olvidado</div>
+    <div class="h-px w-48 mx-auto bg-gradient-to-r from-transparent via-slate-200/70 to-transparent mt-1"></div>
+  </div>
+
+  <!-- Prompts Contextuales -->
+  <div id="benchPrompt" class="fixed bottom-28 sm:bottom-12 left-1/2 -translate-x-1/2 z-20 hidden pointer-events-none px-4 py-1.5 rounded-full bg-slate-950/90 border border-amber-300/50 text-amber-100 text-xs tracking-widest uppercase shadow-xl">
+    Pulsa E o ↓ para descansar y equipar Amuletos
+  </div>
+  <div id="shopPrompt" class="fixed bottom-36 sm:bottom-20 left-1/2 -translate-x-1/2 z-20 hidden pointer-events-none px-4 py-1.5 rounded-full bg-slate-950/90 border border-emerald-300/50 text-emerald-100 text-xs tracking-widest uppercase shadow-xl">
+    Pulsa G para comerciar
+  </div>
+  <div id="doorPrompt" class="fixed bottom-44 sm:bottom-28 left-1/2 -translate-x-1/2 z-20 hidden pointer-events-none px-4 py-1.5 rounded-full bg-slate-950/90 border border-amber-400/60 text-amber-200 text-xs tracking-widest uppercase shadow-xl">
+    Pulsa E para usar entrada / puerta
+  </div>
+
+  <!-- Pantalla de Inicio Semitransparente -->
+  <div id="startScreen" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#04070f]/55 backdrop-blur-[2px] p-4 text-center">
+    <div class="max-w-xl w-full flex flex-col items-center">
+      <div class="w-40 h-px bg-gradient-to-r from-transparent via-slate-300/70 to-transparent mb-4"></div>
+      <h1 class="font-title text-4xl sm:text-6xl font-bold tracking-[0.18em] text-white drop-shadow-[0_4px_24px_rgba(186,230,253,0.45)]">
+        CABALLERO<br/>DEL VACÍO
+      </h1>
+      <div class="w-56 h-px bg-gradient-to-r from-transparent via-slate-300/70 to-transparent mt-4 mb-5"></div>
+      <p class="text-xs sm:text-sm text-slate-200/90 tracking-wide mb-7 max-w-md leading-relaxed">
+        Explora las 9 zonas interconectadas, abre entradas con llaves, enfrenta enemigos resistentes y equipa tus Amuletos en los bancos.
+      </p>
+      <button id="playBtn" class="hk-btn px-12 py-3.5 text-base sm:text-lg font-bold">
+        JUGAR
+      </button>
+      <div class="mt-7 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] text-slate-300/85 bg-slate-950/65 border border-slate-400/20 rounded-2xl px-4 py-3 backdrop-blur-sm">
+        <div><span class="text-sky-300 font-semibold">Mover:</span> A/D o ←/→</div>
+        <div><span class="text-sky-300 font-semibold">Saltar:</span> Espacio / W / Z</div>
+        <div><span class="text-sky-300 font-semibold">Aguijón:</span> J / X / Clic</div>
+        <div><span class="text-sky-300 font-semibold">Dash:</span> Shift / K / C</div>
+        <div><span class="text-sky-300 font-semibold">S.Dash:</span> Mantén H</div>
+        <div><span class="text-sky-300 font-semibold">Hechizo:</span> Q / F</div>
+        <div><span class="text-sky-300 font-semibold">Curar:</span> Mantén V / R</div>
+        <div><span class="text-sky-300 font-semibold">Mapa/Puerta:</span> M / E</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Banco de Descanso y Amuletos -->
+  <div id="benchScreen" class="fixed inset-0 z-40 hidden items-center justify-center bg-[#04070f]/82 backdrop-blur-md p-3 sm:p-5">
+    <div class="w-full max-w-4xl max-h-[90vh] flex flex-col bg-slate-950/95 border border-slate-300/30 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-700/60 bg-slate-900/70">
+        <div>
+          <h2 id="benchTitle" class="font-title text-lg sm:text-xl tracking-[0.16em] text-amber-100">BANCO DE DESCANSO</h2>
+          <p class="text-xs text-slate-300 mt-0.5">Vida restaurada y punto de reaparición guardado. Equipa tus Amuletos.</p>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="flex flex-col items-end">
+            <span class="text-[10px] uppercase tracking-widest text-slate-400">Muescas: <span id="notchCountText" class="text-sky-200 font-bold">0 / 11</span></span>
+            <div id="notchesBar" class="flex items-center gap-1 mt-1"></div>
+          </div>
+          <button id="closeBenchBtn" class="hk-btn py-1.5 px-5 text-xs">Cerrar</button>
+        </div>
+      </div>
+      <div id="charmsGrid" class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Tienda / NPC -->
+  <div id="shopScreen" class="fixed inset-0 z-40 hidden items-center justify-center bg-[#04070f]/84 backdrop-blur-md p-3 sm:p-5">
+    <div class="w-full max-w-3xl max-h-[90vh] flex flex-col bg-slate-950/95 border border-emerald-300/35 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-slate-700/60 bg-slate-900/70">
+        <div class="flex items-center gap-3">
+          <div id="vendorIcon" class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-300/40 flex items-center justify-center text-xl">🛒</div>
+          <div>
+            <h2 id="vendorName" class="font-title text-lg sm:text-xl tracking-[0.14em] text-emerald-100">ISELDA</h2>
+            <p id="vendorQuote" class="text-xs text-slate-300 italic">"¿Buscas cartografía, llaves o mejoras?"</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="px-3.5 py-1.5 rounded-full bg-slate-900 border border-slate-600/60 text-xs flex items-center gap-1.5">
+            <span class="text-sky-300">◆</span>
+            <span id="shopGeo" class="font-bold text-slate-100">0</span>
+          </div>
+          <button id="closeShopBtn" class="hk-btn py-1.5 px-5 text-xs">Cerrar</button>
+        </div>
+      </div>
+      <div id="shopMsg" class="hidden px-6 py-2 text-xs text-emerald-200 bg-emerald-950/50 border-b border-emerald-500/25"></div>
+      <div id="shopGrid" class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Mapa Interactivo -->
+  <div id="mapScreen" class="fixed inset-0 z-40 hidden items-center justify-center bg-[#04070f]/86 backdrop-blur-md p-3 sm:p-5">
+    <div class="w-full max-w-5xl h-[86vh] flex flex-col bg-slate-950/95 border border-slate-300/30 rounded-3xl shadow-2xl overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-700/60 bg-slate-900/70">
+        <div>
+          <h2 class="font-title text-lg sm:text-xl tracking-[0.16em] text-slate-100">MAPA DE HALLOWNEST</h2>
+          <p id="mapHint" class="text-xs text-slate-400">Arrastra para mover • Rueda o botones +/− para zoom • Entradas y puertas conectadas.</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="zoomOutBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-bold">−</button>
+          <button id="zoomResetBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs">100%</button>
+          <button id="zoomInBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-xs font-bold">+</button>
+          <button id="closeMapBtn" class="hk-btn py-1.5 px-4 text-xs ml-2">Cerrar</button>
+        </div>
+      </div>
+      <div class="p-3 sm:p-4 flex-1 flex flex-col gap-2.5 overflow-hidden">
+        <canvas id="mapCanvas" class="w-full flex-1 rounded-2xl bg-[#050912] border border-slate-700/60 cursor-grab active:cursor-grabbing"></canvas>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300 bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-2">
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block"></span>Banco</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-300 inline-block"></span>Tienda</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>Entrada/Puerta</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-200 inline-block"></span>🗝 / 🔑 Llave</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-white ring-2 ring-sky-400 inline-block"></span>Caballero</span>
+        </div>
+        <span class="text-slate-400">Pulsa <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">M</kbd>, <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">Tab</kbd> o <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">Esc</kbd> para cerrar</span>
+      </div>
+    </div>
+  </div>
+</div>
+          <span class="text-slate-400">Pulsa <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">M</kbd>, <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">Tab</kbd> o <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-200">Esc</kbd> para cerrar</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Pausa -->
+  <div id="pauseScreen" class="fixed inset-0 z-40 hidden items-center justify-center bg-[#04070f]/80 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md bg-slate-950/95 border border-slate-300/30 rounded-3xl p-6 text-center shadow-2xl">
+      <h2 class="font-title text-2xl tracking-[0.2em] text-white mb-4">PAUSA</h2>
+      <div class="text-left text-xs text-slate-300 space-y-1.5 bg-slate-900/60 border border-slate-700/50 rounded-2xl p-4 mb-6">
+        <div><strong class="text-sky-300">A / D o ← / →:</strong> Moverse</div>
+        <div><strong class="text-sky-300">Espacio / W / Z:</strong> Saltar, Doble salto (Alas) y Pared (Garra)</div>
+        <div><strong class="text-sky-300">J / X / Clic:</strong> Aguijón en 4 direcciones (Pogo con ↓)</div>
+        <div><strong class="text-sky-300">Shift / K / C:</strong> Capa Sombría (Dash invencible)</div>
+        <div><strong class="text-sky-300">Mantener H:</strong> Corazón de Cristal (Super Dash)</div>
+        <div><strong class="text-sky-300">Q / F:</strong> Hechizos (Neutro, ↑ Aulladores, ↓ Salto Desolador)</div>
+        <div><strong class="text-sky-300">Mantener V / R:</strong> Enfoque (Curar 1 máscara)</div>
+        <div><strong class="text-sky-300">E / ↓:</strong> Descansar • <strong class="text-amber-300">E:</strong> Puertas/Entradas • <strong class="text-emerald-300">G:</strong> Tienda • <strong class="text-amber-300">M:</strong> Mapa</div>
+      </div>
+      <div class="flex justify-center gap-3">
+        <button id="resumeBtn" class="hk-btn px-7 py-2.5 text-sm">Continuar</button>
+        <button id="restartBtn" class="hk-btn px-7 py-2.5 text-sm">Reiniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controles Táctiles -->
+  <div id="touchControls" class="fixed bottom-3 left-0 right-0 z-20 px-3 flex items-end justify-between pointer-events-none sm:hidden hidden">
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button data-touch="ArrowLeft" class="touch-btn w-12 h-12 text-lg">◀</button>
+      <button data-touch="ArrowRight" class="touch-btn w-12 h-12 text-lg">▶</button>
+      <button data-touch="ArrowUp" class="touch-btn w-11 h-11 text-sm">▲</button>
+      <button data-touch="ArrowDown" class="touch-btn w-11 h-11 text-sm">▼</button>
+    </div>
+    <div class="grid grid-cols-3 gap-1.5 pointer-events-auto">
+      <button data-touch="KeyQ" class="touch-btn w-11 h-11 text-xs">✦</button>
+      <button data-touch="KeyV" class="touch-btn w-11 h-11 text-xs">✚</button>
+      <button data-touch="ShiftLeft" class="touch-btn w-11 h-11 text-xs">»</button>
+      <button data-touch="KeyE" class="touch-btn w-11 h-11 text-xs">E</button>
+      <button data-touch="KeyJ" class="touch-btn w-12 h-12 text-sm">⚔</button>
+      <button data-touch="Space" class="touch-btn w-12 h-12 text-sm">⤒</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /*********************************************************************
+       * 1. AUDIO SINTÉTICO (Web Audio API)
+       *********************************************************************/
+      const Sound = {
+        ctx: null,
+        muted: false,
+        init() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) this.ctx = new AudioCtx();
+            }
+            if (this.ctx && this.ctx.state === 'suspended') {
+              this.ctx.resume().catch(() => {});
+            }
+          } catch (_) {}
+        },
+        tone(freq, dur, type = 'triangle', vol = 0.08, slide = 0) {
+          if (this.muted || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), now + dur);
+            gain.gain.setValueAtTime(vol, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + dur);
+          } catch (_) {}
+        },
+        jump() { this.tone(240, 0.12, 'sine', 0.07, 160); },
+        slash() { this.tone(620, 0.08, 'sawtooth', 0.05, -380); },
+        hit() { this.tone(180, 0.12, 'square', 0.09, -90); },
+        hurt() { this.tone(130, 0.24, 'sawtooth', 0.12, -70); },
+        dash() { this.tone(360, 0.14, 'triangle', 0.07, -220); },
+        spell() { this.tone(480, 0.28, 'sine', 0.1, 320); },
+        heal() { this.tone(520, 0.35, 'sine', 0.09, 240); },
+        geo() { this.tone(920, 0.07, 'sine', 0.06, 280); },
+        bench() { this.tone(340, 0.45, 'sine', 0.08, 120); }
+      };
+
+      /*********************************************************************
+       * 2. REFERENCIAS DOM SEGURAS Y CANVAS 100vw x 100vh
+       *********************************************************************/
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const mapCanvas = document.getElementById('mapCanvas');
+      const mapCtx = mapCanvas.getContext('2d');
+
+      const ui = {
+        hud: document.getElementById('hud'),
+        soulFill: document.getElementById('soulFill'),
+        soulText: document.getElementById('soulText'),
+        masks: document.getElementById('masksContainer'),
+        geo: document.getElementById('geoDisplay'),
+        simpleKey: document.getElementById('simpleKeyDisplay'),
+        loveKey: document.getElementById('loveKeyDisplay'),
+        zoneName: document.getElementById('zoneName'),
+        zoneDot: document.getElementById('zoneDot'),
+        zoneBanner: document.getElementById('zoneBanner'),
+        zoneBannerText: document.getElementById('zoneBannerText'),
+        benchPrompt: document.getElementById('benchPrompt'),
+        shopPrompt: document.getElementById('shopPrompt'),
+        doorPrompt: document.getElementById('doorPrompt'),
+        startScreen: document.getElementById('startScreen'),
+        benchScreen: document.getElementById('benchScreen'),
+        shopScreen: document.getElementById('shopScreen'),
+        mapScreen: document.getElementById('mapScreen'),
+        pauseScreen: document.getElementById('pauseScreen'),
+        touchControls: document.getElementById('touchControls')
+      };
+
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let gameState = 'menu'; // menu | playing | paused | bench | shop | map
+
+      function resizeCanvas() {
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        canvas.width = viewW;
+        canvas.height = viewH;
+        if (gameState === 'map') drawMap();
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      /*********************************************************************
+       * 3. DEFINICIÓN DE LAS 9 ZONAS, AMULETOS Y TIENDAS
+       *********************************************************************/
+      const WORLD_W = 5900;
+      const WORLD_H = 1500;
+
+      // Cuartos / Cámaras divididas por partes dentro de las 9 regiones
+      const ROOMS = [
+        // Cruce Olvidado (Parte 1: Cuartos amplios interconectados)
+        { id: 'cr_west', name: 'Cruce • Cuarto Oeste', region: 'crossroads', x: 500, y: 540, w: 680, h: 440 },
+        { id: 'cr_center', name: 'Cruce • Salón Central', region: 'crossroads', x: 1180, y: 540, w: 680, h: 440 },
+        { id: 'cr_east', name: 'Cruce • Cuarto Este', region: 'crossroads', x: 1860, y: 540, w: 660, h: 440 },
+        { id: 'cr_upper', name: 'Cruce • Bóveda Superior', region: 'crossroads', x: 1020, y: 260, w: 960, h: 280 },
+
+        // Sendero Verde (Parte 2)
+        { id: 'gp_entry', name: 'Sendero Verde • Umbral', region: 'greenpath', x: 100, y: 540, w: 580, h: 440 },
+        { id: 'gp_grove', name: 'Sendero Verde • Arboleda', region: 'greenpath', x: 680, y: 540, w: 560, h: 440 },
+
+        // Páramos Fungosos (Parte 3)
+        { id: 'fw_west', name: 'Páramos • Esporas', region: 'fungal', x: 1360, y: 980, w: 580, h: 360 },
+        { id: 'fw_east', name: 'Páramos • Cámara Alta', region: 'fungal', x: 1940, y: 980, w: 560, h: 360 },
+
+        // Pico de Cristal (Parte 4)
+        { id: 'cp_base', name: 'Pico de Cristal • Base', region: 'crystal', x: 2160, y: 120, w: 580, h: 380 },
+        { id: 'cp_summit', name: 'Pico de Cristal • Cima', region: 'crystal', x: 2740, y: 120, w: 560, h: 380 },
+
+        // Tierras de Descanso (Parte 5)
+        { id: 'rg_hall', name: 'Tierras de Descanso • Sala', region: 'resting', x: 3320, y: 160, w: 1060, h: 380 },
+
+        // Ciudad de Lágrimas (Parte 6)
+        { id: 'ct_fountain', name: 'Ciudad • Plaza de Lluvia', region: 'city', x: 2520, y: 540, w: 600, h: 440 },
+        { id: 'ct_spire', name: 'Ciudad • Aguja', region: 'city', x: 3120, y: 540, w: 580, h: 440 },
+
+        // Canales Reales (Parte 7)
+        { id: 'rw_locks', name: 'Canales Reales • Esclusas', region: 'waterways', x: 2520, y: 1040, w: 620, h: 400 },
+        { id: 'rw_depths', name: 'Canales Reales • Drenaje', region: 'waterways', x: 3140, y: 1040, w: 600, h: 400 },
+
+        // Nido Profundo (Parte 8)
+        { id: 'dn_tunnels', name: 'Nido Profundo • Túneles', region: 'deepnest', x: 160, y: 1080, w: 620, h: 400 },
+        { id: 'dn_den', name: 'Nido Profundo • Madriguera', region: 'deepnest', x: 780, y: 1080, w: 600, h: 400 },
+
+        // Cuenca Antigua (Parte 9)
+        { id: 'ab_ruins', name: 'Cuenca Antigua • Ruinas', region: 'basin', x: 3760, y: 980, w: 720, h: 480 },
+        { id: 'ab_sanctum', name: 'Cuenca Antigua • Santuario', region: 'basin', x: 4480, y: 980, w: 720, h: 480 }
+      ];
+
+      function getRoomAt(x, y) {
+        for (const r of ROOMS) {
+          if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) return r;
+        }
+        return ROOMS[0];
+      }
+
+      const ZONES = [
+        { id: 'crossroads', name: 'Cruce Olvidado', x: 650, y: 420, w: 1500, h: 520, bgTop: '#0b1220', bgBot: '#182438', accent: '#94a3b8', stone: '#334155', edge: '#64748b' },
+        { id: 'greenpath', name: 'Sendero Verde', x: 150, y: 540, w: 1100, h: 520, bgTop: '#071c16', bgBot: '#103529', accent: '#34d399', stone: '#1f3a32', edge: '#10b981' },
+        { id: 'fungal', name: 'Páramos Fungosos', x: 1350, y: 880, w: 1150, h: 460, bgTop: '#181408', bgBot: '#2d2410', accent: '#fbbf24', stone: '#3b3019', edge: '#d97706' },
+        { id: 'crystal', name: 'Pico de Cristal', x: 2150, y: 80, w: 1150, h: 420, bgTop: '#1f0d2b', bgBot: '#38194a', accent: '#e879f9', stone: '#3e2352', edge: '#d946ef' },
+        { id: 'resting', name: 'Tierras de Descanso', x: 3300, y: 140, w: 1100, h: 400, bgTop: '#191124', bgBot: '#2c1d40', accent: '#c084fc', stone: '#34264a', edge: '#a855f7' },
+        { id: 'city', name: 'Ciudad de Lágrimas', x: 2500, y: 500, w: 1200, h: 520, bgTop: '#07162a', bgBot: '#0f2d4f', accent: '#38bdf8', stone: '#1e3a5f', edge: '#0ea5e9' },
+        { id: 'waterways', name: 'Canales Reales', x: 2500, y: 1020, w: 1250, h: 440, bgTop: '#061a1c', bgBot: '#0e3336', accent: '#2dd4bf', stone: '#1a3b3e', edge: '#14b8a6' },
+        { id: 'deepnest', name: 'Nido Profundo', x: 150, y: 1060, w: 1250, h: 440, bgTop: '#090914', bgBot: '#15152b', accent: '#818cf8', stone: '#1f203d', edge: '#6366f1' },
+        { id: 'basin', name: 'Cuenca Antigua', x: 3750, y: 920, w: 1450, h: 580, bgTop: '#050b18', bgBot: '#0d1b36', accent: '#60a5fa', stone: '#1a2b49', edge: '#3b82f6' }
+      ];
+
+      const CHARMS = [
+        { id: 'compass', name: 'Brújula Caprichosa', cost: 1, icon: '🧭', desc: 'Muestra tu posición exacta en el mapa.' },
+        { id: 'swarm', name: 'Enjambre Recolector', cost: 1, icon: '✧', desc: 'Atrae y duplica el Geo recolectado.' },
+        { id: 'stalwart', name: 'Coraza Robusta', cost: 2, icon: '🛡', desc: 'Mayor invencibilidad tras recibir daño.' },
+        { id: 'soulcatcher', name: 'Atrapalma', cost: 2, icon: '◉', desc: '+50% de Alma obtenida por cada golpe.' },
+        { id: 'shaman', name: 'Piedra del Chamán', cost: 3, icon: '◈', desc: 'Hechizos de Alma más grandes y +50% daño.' },
+        { id: 'souleater', name: 'Devoraalmas', cost: 4, icon: '❖', desc: 'Duplica el Alma obtenida con el aguijón.' },
+        { id: 'dashmaster', name: 'Maestro del Dash', cost: 2, icon: '»', desc: 'Reduce el tiempo de recarga del Dash.' },
+        { id: 'sprintmaster', name: 'Maestro de la Evasión', cost: 1, icon: '⚡', desc: 'Aumenta tu velocidad de movimiento un 25%.' },
+        { id: 'grubsong', name: 'Canto de Larva', cost: 1, icon: '♪', desc: 'Recuperas Alma al recibir daño.' },
+        { id: 'heart', name: 'Corazón Frágil', cost: 2, icon: '♥', desc: '+2 Máscaras de vida adicionales.' },
+        { id: 'strength', name: 'Fuerza Frágil', cost: 3, icon: '⚔', desc: '+50% de daño con el aguijón.' },
+        { id: 'longnail', name: 'Largoaguijón', cost: 2, icon: '⟶', desc: '+25% de alcance para el aguijón.' },
+        { id: 'pride', name: 'Marca de Orgullo', cost: 3, icon: '⟠', desc: '+45% de alcance para el aguijón.' },
+        { id: 'quickslash', name: 'Corte Rápido', cost: 3, icon: '彡', desc: 'Atacas mucho más rápido con el aguijón.' },
+        { id: 'thorns', name: 'Espinas de Agonía', cost: 1, icon: '✳', desc: 'Daña a enemigos cercanos al recibir golpe.' },
+        { id: 'joni', name: 'Bendición de Joni', cost: 4, icon: '❄', desc: '+4 Máscaras azules (desactiva curación).' }
+      ];
+
+      let maxNotches = 11;
+      let equippedCharms = new Set(['compass', 'longnail', 'dashmaster']);
+      let unlockedCharms = new Set(CHARMS.map(c => c.id));
+      const hasCharm = (id) => equippedCharms.has(id);
+      const usedNotches = () => CHARMS.reduce((s, c) => s + (equippedCharms.has(c.id) ? c.cost : 0), 0);
+
+      const VENDORS = [
+        {
+          id: 'iselda', name: 'Iselda', title: 'Cartógrafa', icon: '🗺',
+          quote: '"He trazado los rincones de Hallownest. ¿Deseas llevar algo?"',
+          x: 920, y: 800,
+          items: [
+            { id: 'i_map', name: 'Pergamino del Reino', cost: 40, icon: '📜', desc: 'Revela las 9 zonas en el mapa.', once: true, type: 'map' },
+            { id: 'i_key1', name: 'Llave Simple', cost: 65, icon: '🗝', desc: 'Abre puertas cerradas con cerrojo simple.', once: true, type: 'simple_key' },
+            { id: 'i_mask1', name: 'Fragmento de Máscara', cost: 75, icon: '🎭', desc: '+1 Máscara de vida permanente.', once: true, type: 'mask' },
+            { id: 'i_charm1', name: 'Sello de Enjambre', cost: 50, icon: '✧', desc: '+1 Muesca extra para amuletos.', once: true, type: 'notch' }
+          ]
+        },
+        {
+          id: 'sly', name: 'Sly', title: 'Mercader', icon: '⚖',
+          quote: '"¡Geo, Geo! Puedo afilar tu aguijón o ampliar tu vasija de alma."',
+          x: 680, y: 880,
+          items: [
+            { id: 's_key2', name: 'Llave Simple (Sly)', cost: 85, icon: '🗝', desc: 'Abre otra puerta con cerrojo simple.', once: true, type: 'simple_key' },
+            { id: 's_nail1', name: 'Afilar Aguijón (+1 Daño)', cost: 80, icon: '⚔', desc: 'Incrementa el daño del aguijón.', once: false, type: 'nail' },
+            { id: 's_vessel1', name: 'Vasija de Alma', cost: 85, icon: '🏺', desc: '+33 de Alma máxima.', once: true, type: 'vessel' },
+            { id: 's_mask2', name: 'Fragmento de Máscara', cost: 95, icon: '🎭', desc: '+1 Máscara de vida permanente.', once: true, type: 'mask' }
+          ]
+        },
+        {
+          id: 'salubra', name: 'Salubra', title: 'Amante de Amuletos', icon: '✿',
+          quote: '"¡Qué cosquilleo! Más muescas te permitirán combinar poderes."',
+          x: 2980, y: 840,
+          items: [
+            { id: 'sa_lovekey', name: 'Llave del Amor', cost: 95, icon: '🔑', desc: 'Abre puertas selladas con Llave del Amor.', once: true, type: 'love_key' },
+            { id: 'sa_notch1', name: 'Muesca de Amuleto (+1)', cost: 60, icon: '◉', desc: 'Amplía tu capacidad de muescas.', once: true, type: 'notch' },
+            { id: 'sa_notch2', name: 'Muesca Ancestral (+2)', cost: 110, icon: '◈', desc: '+2 Muescas adicionales.', once: true, type: 'notch2' },
+            { id: 'sa_mask3', name: 'Corazón de la Ciudad', cost: 100, icon: '💙', desc: '+1 Máscara de vida permanente.', once: true, type: 'mask' }
+          ]
+        },
+        {
+          id: 'seer', name: 'Vidente', title: 'Guardiana de la Esencia', icon: '✦',
+          quote: '"La luz de las almas ilumina el abismo más profundo."',
+          x: 3780, y: 420,
+          items: [
+            { id: 'se_nail2', name: 'Aguijón Puro (+2 Daño)', cost: 120, icon: '✨', desc: 'Gran mejora de daño del aguijón.', once: false, type: 'nail2' },
+            { id: 'se_vessel2', name: 'Vasija Eterna (+50 Alma)', cost: 100, icon: '🔮', desc: '+50 de Alma máxima.', once: true, type: 'vessel2' },
+            { id: 'se_mask4', name: 'Reliquia del Descanso', cost: 130, icon: '👑', desc: '+2 Máscaras de vida permanentes.', once: true, type: 'mask2' }
+          ]
+        }
+      ];
+
+      /*********************************************************************
+       * 4. ESTADO DEL JUEGO Y GENERACIÓN DEL MUNDO
+       *********************************************************************/
+      let time = 0;
+      let lastTime = 0;
+      let rafId = null;
+      let geoCount = 180;
+      let simpleKeys = 1;
+      let loveKeys = 0;
+      let purchased = new Set();
+      let discovered = new Set(['crossroads']);
+      let mapRevealed = false;
+      let lastZoneId = 'crossroads';
+      let bannerTimer = 0;
+
+      let camera = { x: 650, y: 420, shake: 0 };
+      let platforms = [];
+      let spikes = [];
+      let benches = [];
+      let portals = [];
+      let pickupKeys = [];
+      let activeBench = null;
+      let enemies = [];
+      let geos = [];
+      let slashes = [];
+      let projectiles = [];
+      let particles = [];
+      let spores = [];
+      let nearbyBench = null;
+      let nearbyVendor = null;
+      let nearbyPortal = null;
+      let activeVendor = null;
+
+      let player = {
+        x: 780, y: 720, w: 28, h: 42,
+        vx: 0, vy: 0, facing: 1,
+        onGround: false, wallDir: 0,
+        coyote: 0, jumpBuffer: 0,
+        doubleJumpReady: true,
+        hp: 5, maxHp: 5, bonusMasks: 0,
+        soul: 66, maxSoul: 100, bonusSoul: 0,
+        nailBonus: 0,
+        invuln: 0,
+        dashTimer: 0, dashCd: 0,
+        cdashCharge: 0, cdashActive: false,
+        diveActive: false,
+        attackCd: 0,
+        healTimer: 0,
+        spawnX: 780, spawnY: 720,
+        capePhase: 0
+      };
+
+      function getZoneAt(x, y) {
+        const rm = getRoomAt(x, y);
+        if (rm) {
+          const found = ZONES.find(z => z.id === rm.region);
+          if (found) return found;
+        }
+        for (const z of ZONES) {
+          if (x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h) return z;
+        }
+        return ZONES[0];
+      }
+
+      function applyStats(fullHeal = false) {
+        const extra = (hasCharm('heart') ? 2 : 0) + (hasCharm('joni') ? 4 : 0);
+        player.maxHp = 5 + player.bonusMasks + extra;
+        player.maxSoul = 100 + player.bonusSoul;
+        if (fullHeal) player.hp = player.maxHp;
+        else player.hp = Math.min(player.hp, player.maxHp);
+        player.soul = Math.min(player.soul, player.maxSoul);
+        updateHUD();
+      }
+
+      function createEnemy(type, x, y, minX, maxX) {
+        const specs = {
+          beetle: { w: 34, h: 26, vx: 42, hp: 2 },
+          fly: { w: 28, h: 26, vx: 38, hp: 2 },
+          gruzzer: { w: 26, h: 24, vx: 45, hp: 2 },
+          gruzzer_mother: { w: 68, h: 44, vx: 30, hp: 6 },
+          vengefly: { w: 30, h: 24, vx: 52, hp: 2 },
+          aspid_hunter: { w: 30, h: 28, vx: 36, hp: 2 },
+          aspid_mother: { w: 42, h: 52, vx: 25, hp: 4 },
+          aspid_hatchling: { w: 18, h: 16, vx: 58, hp: 1 },
+          crawlid: { w: 32, h: 20, vx: 38, hp: 2 },
+          tiktik: { w: 30, h: 22, vx: 34, hp: 2 },
+          wandering_husk: { w: 30, h: 38, vx: 40, hp: 2 },
+          hornhead_husk: { w: 32, h: 46, vx: 44, hp: 3 },
+          leaping_husk: { w: 30, h: 44, vx: 48, hp: 2 },
+          husk_warrior: { w: 36, h: 42, vx: 50, hp: 3 },
+          husk_guard: { w: 58, h: 66, vx: 28, hp: 7 }
+        };
+        const s = specs[type] || specs.beetle;
+        return {
+          type, x, y, w: s.w, h: s.h,
+          vx: s.vx, vy: 0, dir: 1,
+          minX, maxX, baseY: y,
+          hp: s.hp, maxHp: s.hp,
+          phase: Math.random() * Math.PI * 2,
+          flash: 0, shootCd: 1.4 + Math.random() * 1.4
+        };
+      }
+
+      function initWorld() {
+        // Estructura cerrada por cuartos con aberturas/pasos entre habitaciones contiguas
+        platforms = [
+          // --- CUARTO 1: Cruce • Cuarto Oeste (x: 500..1180, y: 540..980) ---
+          { x: 500, y: 960, w: 680, h: 36, zone: 'crossroads' },
+          { x: 500, y: 540, w: 680, h: 28, zone: 'crossroads' },
+          { x: 500, y: 568, w: 28, h: 392, zone: 'crossroads' },
+          // Pared derecha con abertura superior (y: 568..760) y paso inferior (y: 880..960) hacia Salón Central
+          { x: 1152, y: 760, w: 28, h: 120, zone: 'crossroads' },
+          { x: 590, y: 790, w: 240, h: 22, zone: 'crossroads' },
+          { x: 890, y: 700, w: 190, h: 22, zone: 'crossroads' },
+
+          // --- CUARTO 2: Cruce • Salón Central (x: 1180..1860, y: 540..980) ---
+          { x: 1180, y: 960, w: 680, h: 36, zone: 'crossroads' },
+          // Techo con abertura central (x: 1450..1590) para subir a Bóveda Superior
+          { x: 1180, y: 540, w: 270, h: 28, zone: 'crossroads' },
+          { x: 1590, y: 540, w: 270, h: 28, zone: 'crossroads' },
+          // Pared derecha con abertura central hacia Cuarto Este
+          { x: 1832, y: 568, w: 28, h: 150, zone: 'crossroads' },
+          { x: 1832, y: 840, w: 28, h: 120, zone: 'crossroads' },
+          { x: 1260, y: 800, w: 220, h: 22, zone: 'crossroads' },
+          { x: 1560, y: 720, w: 210, h: 22, zone: 'crossroads' },
+
+          // --- CUARTO 3: Cruce • Cuarto Este (x: 1860..2520, y: 540..980) ---
+          { x: 1860, y: 960, w: 660, h: 36, zone: 'crossroads' },
+          { x: 1860, y: 540, w: 660, h: 28, zone: 'crossroads' },
+          { x: 2492, y: 568, w: 28, h: 392, zone: 'crossroads' },
+          { x: 1940, y: 790, w: 220, h: 22, zone: 'crossroads' },
+          { x: 2220, y: 710, w: 200, h: 22, zone: 'crossroads' },
+
+          // --- CUARTO 4: Cruce • Bóveda Superior (x: 1020..1980, y: 260..540) ---
+          { x: 1020, y: 520, w: 430, h: 24, zone: 'crossroads' },
+          { x: 1590, y: 520, w: 390, h: 24, zone: 'crossroads' },
+          { x: 1020, y: 260, w: 960, h: 26, zone: 'crossroads' },
+          { x: 1020, y: 286, w: 26, h: 234, zone: 'crossroads' },
+          { x: 1954, y: 286, w: 26, h: 234, zone: 'crossroads' },
+          { x: 1140, y: 405, w: 220, h: 22, zone: 'crossroads' },
+          { x: 1640, y: 405, w: 220, h: 22, zone: 'crossroads' },
+
+          // --- PARTE 2: Sendero Verde (2 cuartos: Umbral y Arboleda) ---
+          { x: 100, y: 960, w: 1140, h: 36, zone: 'greenpath' },
+          { x: 100, y: 540, w: 1140, h: 26, zone: 'greenpath' },
+          { x: 100, y: 566, w: 26, h: 394, zone: 'greenpath' },
+          { x: 666, y: 566, w: 28, h: 170, zone: 'greenpath' },
+          { x: 666, y: 850, w: 28, h: 110, zone: 'greenpath' },
+          { x: 210, y: 780, w: 210, h: 22, zone: 'greenpath' },
+          { x: 440, y: 690, w: 180, h: 22, zone: 'greenpath' },
+          { x: 760, y: 770, w: 210, h: 22, zone: 'greenpath' },
+          { x: 980, y: 670, w: 180, h: 22, zone: 'greenpath' },
+
+          // --- PARTE 3: Páramos Fungosos (2 cuartos: Esporas y Cámara Alta) ---
+          { x: 1360, y: 1320, w: 1140, h: 36, zone: 'fungal' },
+          { x: 1360, y: 980, w: 1140, h: 26, zone: 'fungal' },
+          { x: 1360, y: 1006, w: 26, h: 314, zone: 'fungal' },
+          { x: 1926, y: 1006, w: 28, h: 120, zone: 'fungal' },
+          { x: 1926, y: 1230, w: 28, h: 90, zone: 'fungal' },
+          { x: 2474, y: 1006, w: 26, h: 314, zone: 'fungal' },
+          { x: 1460, y: 1185, w: 200, h: 22, zone: 'fungal' },
+          { x: 2030, y: 1165, w: 220, h: 22, zone: 'fungal' },
+
+          // --- PARTE 4: Pico de Cristal (2 cuartos: Base y Cima) ---
+          { x: 2160, y: 480, w: 1140, h: 32, zone: 'crystal' },
+          { x: 2160, y: 120, w: 1140, h: 26, zone: 'crystal' },
+          { x: 2160, y: 146, w: 26, h: 334, zone: 'crystal' },
+          { x: 2726, y: 146, w: 28, h: 140, zone: 'crystal' },
+          { x: 2726, y: 390, w: 28, h: 90, zone: 'crystal' },
+          { x: 3274, y: 146, w: 26, h: 334, zone: 'crystal' },
+          { x: 2260, y: 350, w: 200, h: 22, zone: 'crystal' },
+          { x: 2840, y: 310, w: 220, h: 22, zone: 'crystal' },
+
+          // --- PARTE 5: Tierras de Descanso ---
+          { x: 3320, y: 520, w: 1060, h: 34, zone: 'resting' },
+          { x: 3320, y: 160, w: 1060, h: 26, zone: 'resting' },
+          { x: 4354, y: 186, w: 26, h: 334, zone: 'resting' },
+          { x: 3480, y: 380, w: 210, h: 22, zone: 'resting' },
+          { x: 3880, y: 340, w: 230, h: 22, zone: 'resting' },
+
+          // --- PARTE 6: Ciudad de Lágrimas (2 cuartos: Plaza de Lluvia y Aguja) ---
+          { x: 2520, y: 960, w: 1180, h: 36, zone: 'city' },
+          { x: 2520, y: 540, w: 1180, h: 26, zone: 'city' },
+          { x: 3106, y: 566, w: 28, h: 150, zone: 'city' },
+          { x: 3106, y: 840, w: 28, h: 120, zone: 'city' },
+          { x: 3674, y: 566, w: 26, h: 394, zone: 'city' },
+          { x: 2620, y: 800, w: 210, h: 22, zone: 'city' },
+          { x: 3220, y: 760, w: 220, h: 22, zone: 'city' },
+
+          // --- PARTE 7: Canales Reales (2 cuartos: Esclusas y Drenaje) ---
+          { x: 2520, y: 1420, w: 1220, h: 34, zone: 'waterways' },
+          { x: 2520, y: 1040, w: 1220, h: 26, zone: 'waterways' },
+          { x: 3126, y: 1066, w: 28, h: 140, zone: 'waterways' },
+          { x: 3126, y: 1320, w: 28, h: 100, zone: 'waterways' },
+          { x: 3714, y: 1066, w: 26, h: 354, zone: 'waterways' },
+          { x: 2650, y: 1280, w: 210, h: 22, zone: 'waterways' },
+          { x: 3240, y: 1250, w: 220, h: 22, zone: 'waterways' },
+
+          // --- PARTE 8: Nido Profundo (2 cuartos: Túneles y Madriguera) ---
+          { x: 160, y: 1460, w: 1220, h: 34, zone: 'deepnest' },
+          { x: 160, y: 1080, w: 1220, h: 26, zone: 'deepnest' },
+          { x: 160, y: 1106, w: 26, h: 354, zone: 'deepnest' },
+          { x: 766, y: 1106, w: 28, h: 140, zone: 'deepnest' },
+          { x: 766, y: 1360, w: 28, h: 100, zone: 'deepnest' },
+          { x: 280, y: 1320, w: 210, h: 22, zone: 'deepnest' },
+          { x: 890, y: 1290, w: 220, h: 22, zone: 'deepnest' },
+
+          // --- PARTE 9: Cuenca Antigua (2 cuartos: Ruinas y Santuario) ---
+          { x: 3760, y: 1440, w: 1440, h: 36, zone: 'basin' },
+          { x: 3760, y: 980, w: 1440, h: 26, zone: 'basin' },
+          { x: 4466, y: 1006, w: 28, h: 160, zone: 'basin' },
+          { x: 4466, y: 1320, w: 28, h: 120, zone: 'basin' },
+          { x: 5174, y: 1006, w: 26, h: 434, zone: 'basin' },
+          { x: 3900, y: 1290, w: 220, h: 22, zone: 'basin' },
+          { x: 4620, y: 1260, w: 240, h: 22, zone: 'basin' },
+
+          // Límites exteriores seguros
+          { x: -60, y: 0, w: 60, h: WORLD_H, zone: 'greenpath' },
+          { x: WORLD_W, y: 0, w: 60, h: WORLD_H, zone: 'basin' }
+        ];
+
+        // Alinear posiciones de comerciantes/tiendas sobre el piso real de sus cuartos
+        VENDORS[0].x = 920; VENDORS[0].y = 960;
+        VENDORS[1].x = 560; VENDORS[1].y = 960;
+        VENDORS[2].x = 2960; VENDORS[2].y = 960;
+        VENDORS[3].x = 3780; VENDORS[3].y = 520;
+
+        enemies = [
+          // Cuarto Oeste del Cruce
+          createEnemy('crawlid', 620, 934, 540, 860),
+          createEnemy('leaping_husk', 640, 746, 600, 815),
+          // Salón Central del Cruce
+          createEnemy('tiktik', 1280, 938, 1200, 1440),
+          createEnemy('wandering_husk', 1620, 922, 1520, 1800),
+          createEnemy('gruzzer', 1320, 720, 1210, 1520),
+          // Cuarto Este del Cruce
+          createEnemy('gruzzer_mother', 1940, 916, 1880, 2180),
+          createEnemy('husk_warrior', 2020, 748, 1950, 2145),
+          createEnemy('husk_guard', 2280, 894, 2180, 2460),
+          // Bóveda Superior del Cruce
+          createEnemy('aspid_mother', 1420, 440, 1120, 1820),
+          createEnemy('hornhead_husk', 1690, 359, 1650, 1845),
+          // Sendero Verde (Umbral y Arboleda)
+          createEnemy('beetle', 340, 934, 150, 620),
+          createEnemy('fly', 270, 730, 215, 415),
+          createEnemy('beetle', 860, 934, 720, 1180),
+          createEnemy('fly', 830, 720, 765, 965),
+          // Páramos Fungosos
+          createEnemy('beetle', 1520, 1294, 1400, 1880),
+          createEnemy('fly', 1520, 1135, 1465, 1655),
+          createEnemy('beetle', 2120, 1294, 1980, 2420),
+          createEnemy('fly', 2100, 1115, 2035, 2245),
+          // Pico de Cristal
+          createEnemy('beetle', 2380, 454, 2200, 2680),
+          createEnemy('fly', 2320, 300, 2265, 2455),
+          createEnemy('beetle', 2940, 454, 2780, 3230),
+          createEnemy('fly', 2900, 260, 2845, 3055),
+          // Tierras de Descanso
+          createEnemy('beetle', 3620, 494, 3360, 3850),
+          createEnemy('fly', 3550, 330, 3485, 3685),
+          createEnemy('beetle', 4040, 494, 3900, 4310),
+          // Ciudad de Lágrimas
+          createEnemy('beetle', 2760, 934, 2560, 3060),
+          createEnemy('fly', 2690, 750, 2625, 2825),
+          createEnemy('beetle', 3340, 934, 3160, 3630),
+          createEnemy('fly', 3290, 710, 3225, 3435),
+          // Canales Reales
+          createEnemy('beetle', 2790, 1394, 2560, 3080),
+          createEnemy('fly', 2720, 1230, 2655, 2855),
+          createEnemy('beetle', 3360, 1394, 3170, 3670),
+          createEnemy('fly', 3310, 1200, 3245, 3455),
+          // Nido Profundo
+          createEnemy('beetle', 420, 1434, 200, 720),
+          createEnemy('fly', 350, 1270, 285, 485),
+          createEnemy('beetle', 980, 1434, 810, 1340),
+          createEnemy('fly', 960, 1240, 895, 1105),
+          // Cuenca Antigua
+          createEnemy('beetle', 4060, 1434, 3800, 4420),
+          createEnemy('fly', 3970, 1240, 3905, 4115),
+          createEnemy('beetle', 4760, 1434, 4520, 5130),
+          createEnemy('fly', 4700, 1210, 4625, 4855)
+        ];
+
+        // Pinchos apoyados exactamente sobre plataformas existentes (sin flotar)
+        spikes = [
+          { x: 760, y: 938, w: 64, h: 22 },
+          { x: 1410, y: 938, w: 64, h: 22 },
+          { x: 2120, y: 938, w: 64, h: 22 },
+          { x: 1380, y: 498, w: 64, h: 22 },
+          { x: 480, y: 938, w: 64, h: 22 },
+          { x: 940, y: 938, w: 64, h: 22 },
+          { x: 1680, y: 1298, w: 64, h: 22 },
+          { x: 2240, y: 1298, w: 64, h: 22 },
+          { x: 2480, y: 458, w: 64, h: 22 },
+          { x: 3040, y: 458, w: 64, h: 22 },
+          { x: 3760, y: 498, w: 64, h: 22 },
+          { x: 2880, y: 938, w: 64, h: 22 },
+          { x: 3440, y: 938, w: 64, h: 22 },
+          { x: 2920, y: 1398, w: 64, h: 22 },
+          { x: 3480, y: 1398, w: 64, h: 22 },
+          { x: 560, y: 1438, w: 64, h: 22 },
+          { x: 1060, y: 1438, w: 64, h: 22 },
+          { x: 4180, y: 1418, w: 64, h: 22 },
+          { x: 4880, y: 1418, w: 64, h: 22 }
+        ];
+        for (const sp of spikes) {
+          let bestTop = null;
+          for (const p of platforms) {
+            if (sp.x + sp.w > p.x && sp.x < p.x + p.w) {
+              if (bestTop === null || Math.abs(p.y - (sp.y + sp.h)) < Math.abs(bestTop - (sp.y + sp.h))) {
+                bestTop = p.y;
+              }
+            }
+          }
+          if (bestTop !== null) {
+            sp.y = bestTop - sp.h;
+          }
+        }
+
+        benches = [
+          { id: 'b_cross_w', name: 'Banco • Cuarto Oeste', x: 640, y: 960, zone: 'crossroads' },
+          { id: 'b_cross_e', name: 'Banco • Cuarto Este', x: 2010, y: 960, zone: 'crossroads' },
+          { id: 'b_green', name: 'Banco • Sendero Verde', x: 260, y: 960, zone: 'greenpath' },
+          { id: 'b_fungal', name: 'Banco • Páramos Fungosos', x: 1440, y: 1320, zone: 'fungal' },
+          { id: 'b_crystal', name: 'Banco • Pico de Cristal', x: 2240, y: 480, zone: 'crystal' },
+          { id: 'b_rest', name: 'Banco • Tierras de Descanso', x: 3400, y: 520, zone: 'resting' },
+          { id: 'b_city', name: 'Banco • Ciudad de Lágrimas', x: 2580, y: 960, zone: 'city' },
+          { id: 'b_water', name: 'Banco • Canales Reales', x: 2590, y: 1420, zone: 'waterways' },
+          { id: 'b_deep', name: 'Banco • Nido Profundo', x: 230, y: 1460, zone: 'deepnest' },
+          { id: 'b_basin', name: 'Banco • Cuenca Antigua', x: 3830, y: 1440, zone: 'basin' }
+        ];
+
+        portals = [
+          // Cruce <-> Sendero Verde
+          { id: 'p_c2g', label: 'Pasaje a Sendero Verde', x: 545, y: 902, w: 36, h: 58, toX: 1170, toY: 918, lock: null, unlocked: true },
+          { id: 'p_g2c', label: 'Pasaje a Cruce Olvidado', x: 1190, y: 902, w: 36, h: 58, toX: 595, toY: 918, lock: null, unlocked: true },
+
+          // Cruce <-> Páramos Fungosos
+          { id: 'p_c2f', label: 'Descenso a Páramos Fungosos', x: 1510, y: 902, w: 36, h: 58, toX: 1410, toY: 1278, lock: null, unlocked: true },
+          { id: 'p_f2c', label: 'Ascenso a Cruce Olvidado', x: 1390, y: 1262, w: 36, h: 58, toX: 1555, toY: 918, lock: null, unlocked: true },
+
+          // Cruce (Puerta Llave Simple) <-> Pico de Cristal
+          { id: 'p_c2cr', label: 'Puerta a Pico de Cristal', x: 2425, y: 902, w: 36, h: 58, toX: 2210, toY: 438, lock: 'simple', unlocked: false },
+          { id: 'p_cr2c', label: 'Entrada a Cruce Olvidado', x: 2195, y: 422, w: 36, h: 58, toX: 2375, toY: 918, lock: null, unlocked: true },
+
+          // Pico de Cristal <-> Tierras de Descanso
+          { id: 'p_cr2r', label: 'Paso a Tierras de Descanso', x: 3215, y: 422, w: 36, h: 58, toX: 3355, toY: 478, lock: null, unlocked: true },
+          { id: 'p_r2cr', label: 'Paso a Pico de Cristal', x: 3340, y: 462, w: 36, h: 58, toX: 3170, toY: 438, lock: null, unlocked: true },
+
+          // Cruce (Puerta Llave Simple) <-> Ciudad de Lágrimas
+          { id: 'p_c2ci', label: 'Puerta a Ciudad de Lágrimas', x: 2375, y: 902, w: 36, h: 58, toX: 2565, toY: 918, lock: 'simple', unlocked: false },
+          { id: 'p_ci2c', label: 'Entrada a Cruce Olvidado', x: 2545, y: 902, w: 36, h: 58, toX: 2325, toY: 918, lock: null, unlocked: true },
+
+          // Ciudad <-> Canales Reales
+          { id: 'p_ci2w', label: 'Compuerta a Canales Reales', x: 3610, y: 902, w: 36, h: 58, toX: 2565, toY: 1378, lock: null, unlocked: true },
+          { id: 'p_w2ci', label: 'Compuerta a Ciudad de Lágrimas', x: 2545, y: 1362, w: 36, h: 58, toX: 3560, toY: 918, lock: null, unlocked: true },
+
+          // Páramos <-> Nido Profundo
+          { id: 'p_f2d', label: 'Túnel a Nido Profundo', x: 2420, y: 1262, w: 36, h: 58, toX: 1320, toY: 1418, lock: null, unlocked: true },
+          { id: 'p_d2f', label: 'Túnel a Páramos Fungosos', x: 1335, y: 1402, w: 36, h: 58, toX: 2370, toY: 1278, lock: null, unlocked: true },
+
+          // Canales (Puerta Llave del Amor) <-> Cuenca Antigua
+          { id: 'p_w2b', label: 'Cámara Sellada a Cuenca Antigua', x: 3660, y: 1362, w: 36, h: 58, toX: 3810, toY: 1398, lock: 'love', unlocked: false },
+          { id: 'p_b2w', label: 'Salida a Canales Reales', x: 3790, y: 1382, w: 36, h: 58, toX: 3610, toY: 1378, lock: null, unlocked: true }
+        ];
+
+        pickupKeys = [
+          { id: 'pk1', kind: 'simple', x: 1750, y: 382, collected: false },
+          { id: 'pk2', kind: 'love', x: 2950, y: 287, collected: false },
+          { id: 'pk3', kind: 'simple', x: 1000, y: 1267, collected: false }
+        ];
+
+        spikes = [
+          // Apoyados exactamente sobre el borde superior de cada plataforma (sp.y + sp.h = plat.y)
+          { x: 965, y: 958, w: 64, h: 22 },
+          { x: 1230, y: 958, w: 64, h: 22 },
+          { x: 1715, y: 958, w: 64, h: 22 },
+          { x: 1985, y: 958, w: 64, h: 22 },
+          { x: 1005, y: 748, w: 64, h: 22 },
+          { x: 1720, y: 768, w: 64, h: 22 },
+          { x: 430, y: 858, w: 64, h: 22 },
+          { x: 850, y: 858, w: 64, h: 22 },
+          { x: 240, y: 738, w: 64, h: 22 },
+          { x: 1570, y: 1198, w: 64, h: 22 },
+          { x: 2070, y: 1198, w: 64, h: 22 },
+          { x: 1670, y: 1058, w: 64, h: 22 },
+          { x: 2430, y: 408, w: 64, h: 22 },
+          { x: 2830, y: 408, w: 64, h: 22 },
+          { x: 2510, y: 268, w: 64, h: 22 },
+          { x: 3580, y: 398, w: 64, h: 22 },
+          { x: 3670, y: 268, w: 64, h: 22 },
+          { x: 2830, y: 818, w: 64, h: 22 },
+          { x: 3230, y: 818, w: 64, h: 22 },
+          { x: 2790, y: 668, w: 64, h: 22 },
+          { x: 2920, y: 1338, w: 64, h: 22 },
+          { x: 3420, y: 1338, w: 64, h: 22 },
+          { x: 2870, y: 1188, w: 64, h: 22 },
+          { x: 540, y: 1358, w: 64, h: 22 },
+          { x: 960, y: 1358, w: 64, h: 22 },
+          { x: 510, y: 1208, w: 64, h: 22 },
+          { x: 4040, y: 1358, w: 64, h: 22 },
+          { x: 4560, y: 1358, w: 64, h: 22 },
+          { x: 4130, y: 1198, w: 64, h: 22 }
+        ];
+
+        benches = [
+          // Todos con b.y apoyado directamente sobre el piso/plataforma correspondiente
+          { id: 'b_cross_w', name: 'Banco Oeste del Cruce', x: 755, y: 980, zone: 'crossroads' },
+          { id: 'b_cross_e', name: 'Banco Este del Cruce', x: 1945, y: 980, zone: 'crossroads' },
+          { id: 'b_green', name: 'Banco del Sendero Verde', x: 310, y: 880, zone: 'greenpath' },
+          { id: 'b_fungal', name: 'Banco de los Páramos', x: 1475, y: 1220, zone: 'fungal' },
+          { id: 'b_crystal', name: 'Banco del Pico de Cristal', x: 2285, y: 430, zone: 'crystal' },
+          { id: 'b_rest', name: 'Banco de las Tierras de Descanso', x: 3440, y: 420, zone: 'resting' },
+          { id: 'b_city', name: 'Banco de la Ciudad de Lágrimas', x: 2600, y: 840, zone: 'city' },
+          { id: 'b_water', name: 'Banco de los Canales Reales', x: 2610, y: 1360, zone: 'waterways' },
+          { id: 'b_deep', name: 'Banco del Nido Profundo', x: 255, y: 1380, zone: 'deepnest' },
+          { id: 'b_basin', name: 'Banco de la Cuenca Antigua', x: 3860, y: 1380, zone: 'basin' }
+        ];
+
+        // Alinear posiciones de comerciantes/tiendas sobre el suelo real
+        VENDORS[0].x = 920; VENDORS[0].y = 980;
+        VENDORS[1].x = 680; VENDORS[1].y = 880;
+        VENDORS[2].x = 2980; VENDORS[2].y = 840;
+        VENDORS[3].x = 3780; VENDORS[3].y = 420;
+
+        // Entradas y puertas conectadas entre zonas apoyadas sobre el piso (pt.y + pt.h = suelo)
+        portals = [
+          { id: 'p_c2g', label: 'Entrada a Sendero Verde', x: 675, y: 922, w: 36, h: 58, toX: 1165, toY: 838, lock: null, unlocked: true },
+          { id: 'p_g2c', label: 'Entrada a Cruce Olvidado', x: 1195, y: 822, w: 36, h: 58, toX: 725, toY: 938, lock: null, unlocked: true },
+
+          { id: 'p_c2cr', label: 'Puerta al Pico de Cristal', x: 2075, y: 922, w: 36, h: 58, toX: 2210, toY: 388, lock: 'simple', unlocked: false },
+          { id: 'p_cr2c', label: 'Entrada a Cruce Olvidado', x: 2170, y: 372, w: 36, h: 58, toX: 2025, toY: 938, lock: null, unlocked: true },
+
+          { id: 'p_c2f', label: 'Descenso a Páramos Fungosos', x: 1425, y: 922, w: 36, h: 58, toX: 1410, toY: 1178, lock: null, unlocked: true },
+          { id: 'p_f2c', label: 'Ascenso a Cruce Olvidado', x: 1375, y: 1162, w: 36, h: 58, toX: 1475, toY: 938, lock: null, unlocked: true },
+
+          { id: 'p_cr2r', label: 'Paso a Tierras de Descanso', x: 3235, y: 372, w: 36, h: 58, toX: 3355, toY: 378, lock: null, unlocked: true },
+          { id: 'p_r2cr', label: 'Paso a Pico de Cristal', x: 3320, y: 362, w: 36, h: 58, toX: 3185, toY: 388, lock: null, unlocked: true },
+
+          { id: 'p_c2ci', label: 'Puerta a Ciudad de Lágrimas', x: 2135, y: 922, w: 36, h: 58, toX: 2555, toY: 798, lock: 'simple', unlocked: false },
+          { id: 'p_ci2c', label: 'Entrada a Cruce Olvidado', x: 2520, y: 782, w: 36, h: 58, toX: 2085, toY: 938, lock: null, unlocked: true },
+
+          { id: 'p_ci2w', label: 'Compuerta a Canales Reales', x: 3580, y: 782, w: 36, h: 58, toX: 2565, toY: 1318, lock: null, unlocked: true },
+          { id: 'p_w2ci', label: 'Compuerta a Ciudad de Lágrimas', x: 2530, y: 1302, w: 36, h: 58, toX: 3530, toY: 798, lock: null, unlocked: true },
+
+          { id: 'p_f2d', label: 'Túnel a Nido Profundo', x: 2430, y: 1162, w: 36, h: 58, toX: 1320, toY: 1338, lock: null, unlocked: true },
+          { id: 'p_d2f', label: 'Túnel a Páramos Fungosos', x: 1350, y: 1322, w: 36, h: 58, toX: 2380, toY: 1178, lock: null, unlocked: true },
+
+          { id: 'p_w2b', label: 'Cámara Sellada a Cuenca Antigua', x: 3685, y: 1302, w: 36, h: 58, toX: 3810, toY: 1338, lock: 'love', unlocked: false },
+          { id: 'p_b2w', label: 'Salida a Canales Reales', x: 3775, y: 1322, w: 36, h: 58, toX: 3635, toY: 1318, lock: null, unlocked: true }
+        ];
+
+        // Llaves colocadas sobre plataformas reales
+        pickupKeys = [
+          { id: 'pk1', kind: 'simple', x: 1620, y: 372, collected: false },
+          { id: 'pk2', kind: 'love', x: 2910, y: 172, collected: false },
+          { id: 'pk3', kind: 'simple', x: 1190, y: 1362, collected: false }
+        ];
+
+        enemies = [
+          // Cruce Olvidado apoyados exactamente sobre los pisos (y + h = plat.y)
+          createEnemy('crawlid', 620, 960, 520, 880),
+          createEnemy('tiktik', 1160, 958, 1080, 1480),
+          createEnemy('wandering_husk', 1560, 942, 1450, 1780),
+          createEnemy('gruzzer_mother', 1940, 936, 1820, 2180),
+          createEnemy('husk_guard', 2290, 914, 2190, 2460),
+          createEnemy('leaping_husk', 690, 746, 540, 910),
+          createEnemy('gruzzer', 1240, 720, 1100, 1560),
+          createEnemy('husk_warrior', 1880, 748, 1780, 2320),
+          createEnemy('aspid_mother', 1460, 510, 1260, 1740),
+          createEnemy('aspid_hunter', 820, 545, 620, 1040),
+          createEnemy('hornhead_husk', 1560, 344, 1430, 1920),
+          createEnemy('vengefly', 2180, 355, 2090, 2420),
+
+          // Sendero Verde apoyados exactamente sobre y = 880 o plataformas
+          createEnemy('beetle', 340, 854, 220, 415),
+          createEnemy('fly', 270, 710, 225, 365),
+          createEnemy('beetle', 695, 854, 690, 840),
+          createEnemy('fly', 625, 540, 575, 725),
+          createEnemy('beetle', 1075, 854, 1070, 1180),
+          createEnemy('fly', 1010, 525, 965, 1135),
+
+          // Páramos Fungosos apoyados sobre y = 1220 o plataformas
+          createEnemy('beetle', 1485, 1194, 1445, 1560),
+          createEnemy('fly', 1490, 1075, 1445, 1595),
+          createEnemy('beetle', 1810, 1194, 1805, 1900),
+          createEnemy('fly', 1880, 895, 1835, 1995),
+          createEnemy('beetle', 2150, 1194, 2145, 2270),
+          createEnemy('fly', 2310, 1060, 2255, 2425),
+
+          // Pico de Cristal apoyados sobre y = 430 o plataformas
+          createEnemy('beetle', 2310, 404, 2240, 2420),
+          createEnemy('fly', 2295, 295, 2245, 2405),
+          createEnemy('beetle', 2625, 404, 2610, 2820),
+          createEnemy('fly', 2735, 180, 2685, 2850),
+          createEnemy('beetle', 3045, 404, 3030, 3210),
+          createEnemy('fly', 3115, 275, 3065, 3230),
+
+          // Tierras de Descanso apoyados sobre y = 420 o plataformas
+          createEnemy('beetle', 3500, 394, 3490, 3570),
+          createEnemy('fly', 3495, 285, 3445, 3600),
+          createEnemy('beetle', 4020, 394, 4010, 4250),
+          createEnemy('fly', 3920, 175, 3865, 4040),
+          createEnemy('beetle', 4280, 394, 4120, 4360),
+
+          // Ciudad de Lágrimas apoyados sobre y = 840 o plataformas
+          createEnemy('beetle', 2670, 814, 2630, 2820),
+          createEnemy('fly', 2630, 695, 2585, 2730),
+          createEnemy('beetle', 3160, 814, 3155, 3220),
+          createEnemy('fly', 3020, 505, 2965, 3135),
+          createEnemy('beetle', 3500, 814, 3495, 3600),
+          createEnemy('fly', 3465, 670, 3405, 3590),
+
+          // Canales Reales apoyados sobre y = 1360 o plataformas
+          createEnemy('beetle', 2710, 1334, 2690, 2820),
+          createEnemy('fly', 2695, 1215, 2645, 2800),
+          createEnemy('beetle', 3060, 1334, 3000, 3250),
+          createEnemy('fly', 3120, 1075, 3065, 3240),
+          createEnemy('beetle', 3500, 1334, 3490, 3660),
+          createEnemy('fly', 3385, 1205, 3315, 3525),
+
+          // Nido Profundo apoyados sobre y = 1380 o plataformas
+          createEnemy('beetle', 345, 1354, 330, 405),
+          createEnemy('fly', 310, 1235, 255, 420),
+          createEnemy('beetle', 625, 1354, 610, 725),
+          createEnemy('fly', 745, 1060, 695, 855),
+          createEnemy('beetle', 1040, 1354, 1030, 1135),
+          createEnemy('fly', 1175, 1225, 1115, 1290),
+
+          // Cuenca Antigua apoyados sobre y = 1380 o plataformas
+          createEnemy('beetle', 3955, 1354, 3910, 4030),
+          createEnemy('fly', 3935, 1235, 3875, 4050),
+          createEnemy('beetle', 4285, 1354, 4275, 4375),
+          createEnemy('fly', 4380, 995, 4315, 4500),
+          createEnemy('beetle', 4645, 1354, 4630, 4815),
+          createEnemy('fly', 4935, 1195, 4865, 5075)
+        ];
+
+        // Pinchos apoyados exactamente sobre plataformas existentes (sin flotar)
+        spikes = [
+          { x: 560, y: 958, w: 64, h: 22 },
+          { x: 1120, y: 958, w: 64, h: 22 },
+          { x: 1800, y: 958, w: 64, h: 22 },
+          { x: 1140, y: 748, w: 64, h: 22 },
+          { x: 1820, y: 768, w: 64, h: 22 },
+          { x: 1280, y: 558, w: 64, h: 22 },
+          { x: 430, y: 858, w: 64, h: 22 },
+          { x: 850, y: 858, w: 64, h: 22 },
+          { x: 240, y: 738, w: 64, h: 22 },
+          { x: 1570, y: 1198, w: 64, h: 22 },
+          { x: 2070, y: 1198, w: 64, h: 22 },
+          { x: 1670, y: 1058, w: 64, h: 22 },
+          { x: 2430, y: 408, w: 64, h: 22 },
+          { x: 2830, y: 408, w: 64, h: 22 },
+          { x: 2510, y: 268, w: 64, h: 22 },
+          { x: 3580, y: 398, w: 64, h: 22 },
+          { x: 3670, y: 268, w: 64, h: 22 },
+          { x: 2830, y: 818, w: 64, h: 22 },
+          { x: 3230, y: 818, w: 64, h: 22 },
+          { x: 2790, y: 668, w: 64, h: 22 },
+          { x: 2920, y: 1338, w: 64, h: 22 },
+          { x: 3420, y: 1338, w: 64, h: 22 },
+          { x: 2870, y: 1188, w: 64, h: 22 },
+          { x: 540, y: 1358, w: 64, h: 22 },
+          { x: 960, y: 1358, w: 64, h: 22 },
+          { x: 510, y: 1208, w: 64, h: 22 },
+          { x: 4040, y: 1358, w: 64, h: 22 },
+          { x: 4560, y: 1358, w: 64, h: 22 },
+          { x: 4130, y: 1198, w: 64, h: 22 }
+        ];
+        // Asegura que cada pincho esté asentado sobre el borde superior real de una plataforma
+        for (const sp of spikes) {
+          let bestTop = null;
+          for (const p of platforms) {
+            if (sp.x + sp.w > p.x && sp.x < p.x + p.w) {
+              if (bestTop === null || Math.abs(p.y - (sp.y + sp.h)) < Math.abs(bestTop - (sp.y + sp.h))) {
+                bestTop = p.y;
+              }
+            }
+          }
+          if (bestTop !== null) {
+            sp.y = bestTop - sp.h;
+          }
+        }
+
+        benches = [
+          { id: 'b_cross_w', name: 'Banco Oeste del Cruce', x: 755, y: 800, zone: 'crossroads' },
+          { id: 'b_cross_e', name: 'Banco Este del Cruce', x: 1945, y: 800, zone: 'crossroads' },
+          { id: 'b_green', name: 'Banco del Sendero Verde', x: 310, y: 880, zone: 'greenpath' },
+          { id: 'b_fungal', name: 'Banco de los Páramos', x: 1475, y: 1220, zone: 'fungal' },
+          { id: 'b_crystal', name: 'Banco del Pico de Cristal', x: 2285, y: 430, zone: 'crystal' },
+          { id: 'b_rest', name: 'Banco de las Tierras de Descanso', x: 3440, y: 420, zone: 'resting' },
+          { id: 'b_city', name: 'Banco de la Ciudad de Lágrimas', x: 2600, y: 840, zone: 'city' },
+          { id: 'b_water', name: 'Banco de los Canales Reales', x: 2610, y: 1360, zone: 'waterways' },
+          { id: 'b_deep', name: 'Banco del Nido Profundo', x: 255, y: 1380, zone: 'deepnest' },
+          { id: 'b_basin', name: 'Banco de la Cuenca Antigua', x: 3860, y: 1380, zone: 'basin' }
+        ];
+
+        // Entradas y puertas conectadas entre zonas (algunas con Llave Simple o Llave del Amor)
+        portals = [
+          { id: 'p_c2g', label: 'Entrada a Sendero Verde', x: 675, y: 742, w: 36, h: 58, toX: 1165, toY: 838, lock: null, unlocked: true },
+          { id: 'p_g2c', label: 'Entrada a Cruce Olvidado', x: 1195, y: 822, w: 36, h: 58, toX: 725, toY: 758, lock: null, unlocked: true },
+
+          { id: 'p_c2cr', label: 'Puerta al Pico de Cristal', x: 2075, y: 742, w: 36, h: 58, toX: 2210, toY: 388, lock: 'simple', unlocked: false },
+          { id: 'p_cr2c', label: 'Entrada a Cruce Olvidado', x: 2170, y: 372, w: 36, h: 58, toX: 2025, toY: 758, lock: null, unlocked: true },
+
+          { id: 'p_c2f', label: 'Descenso a Páramos Fungosos', x: 1425, y: 742, w: 36, h: 58, toX: 1410, toY: 1178, lock: null, unlocked: true },
+          { id: 'p_f2c', label: 'Ascenso a Cruce Olvidado', x: 1375, y: 1162, w: 36, h: 58, toX: 1475, toY: 758, lock: null, unlocked: true },
+
+          { id: 'p_cr2r', label: 'Paso a Tierras de Descanso', x: 3235, y: 372, w: 36, h: 58, toX: 3355, toY: 378, lock: null, unlocked: true },
+          { id: 'p_r2cr', label: 'Paso a Pico de Cristal', x: 3320, y: 362, w: 36, h: 58, toX: 3185, toY: 388, lock: null, unlocked: true },
+
+          { id: 'p_c2ci', label: 'Puerta a Ciudad de Lágrimas', x: 2105, y: 742, w: 36, h: 58, toX: 2555, toY: 798, lock: 'simple', unlocked: false },
+          { id: 'p_ci2c', label: 'Entrada a Cruce Olvidado', x: 2520, y: 782, w: 36, h: 58, toX: 2055, toY: 758, lock: null, unlocked: true },
+
+          { id: 'p_ci2w', label: 'Compuerta a Canales Reales', x: 3580, y: 782, w: 36, h: 58, toX: 2565, toY: 1318, lock: null, unlocked: true },
+          { id: 'p_w2ci', label: 'Compuerta a Ciudad de Lágrimas', x: 2530, y: 1302, w: 36, h: 58, toX: 3530, toY: 798, lock: null, unlocked: true },
+
+          { id: 'p_f2d', label: 'Túnel a Nido Profundo', x: 2430, y: 1162, w: 36, h: 58, toX: 1320, toY: 1338, lock: null, unlocked: true },
+          { id: 'p_d2f', label: 'Túnel a Páramos Fungosos', x: 1350, y: 1322, w: 36, h: 58, toX: 2380, toY: 1178, lock: null, unlocked: true },
+
+          { id: 'p_w2b', label: 'Cámara Sellada a Cuenca Antigua', x: 3685, y: 1302, w: 36, h: 58, toX: 3810, toY: 1338, lock: 'love', unlocked: false },
+          { id: 'p_b2w', label: 'Salida a Canales Reales', x: 3775, y: 1322, w: 36, h: 58, toX: 3635, toY: 1318, lock: null, unlocked: true }
+        ];
+
+        pickupKeys = [
+          { id: 'pk1', kind: 'simple', x: 1620, y: 465, collected: false },
+          { id: 'pk2', kind: 'love', x: 2910, y: 170, collected: false },
+          { id: 'pk3', kind: 'simple', x: 1190, y: 1355, collected: false }
+        ];
+
+        enemies = [
+          // Cruce Olvidado bien espaciado en salones amplios y pasillos anchos
+          createEnemy('crawlid', 620, 960, 520, 880),
+          createEnemy('tiktik', 1160, 958, 1080, 1480),
+          createEnemy('wandering_husk', 1560, 942, 1450, 1780),
+          createEnemy('gruzzer_mother', 1940, 936, 1820, 2180),
+          createEnemy('husk_guard', 2290, 914, 2190, 2460),
+          createEnemy('leaping_husk', 690, 746, 540, 910),
+          createEnemy('gruzzer', 1240, 720, 1100, 1560),
+          createEnemy('husk_warrior', 1880, 750, 1780, 2320),
+          createEnemy('aspid_mother', 1460, 510, 1260, 1740),
+          createEnemy('aspid_hunter', 820, 545, 620, 1040),
+          createEnemy('hornhead_husk', 1560, 344, 1430, 1920),
+          createEnemy('vengefly', 2180, 355, 2090, 2420),
+
+          // Sendero Verde espaciado
+          createEnemy('beetle', 340, 854, 220, 415),
+          createEnemy('fly', 270, 725, 225, 365),
+          createEnemy('beetle', 695, 854, 690, 840),
+          createEnemy('fly', 625, 550, 575, 725),
+          createEnemy('beetle', 1075, 854, 1070, 1180),
+          createEnemy('fly', 1010, 515, 965, 1135),
+
+          // Páramos Fungosos espaciado
+          createEnemy('beetle', 1485, 1194, 1445, 1560),
+          createEnemy('fly', 1490, 1065, 1445, 1595),
+          createEnemy('beetle', 1810, 1194, 1805, 1900),
+          createEnemy('fly', 1880, 885, 1835, 1995),
+          createEnemy('beetle', 2150, 1194, 2145, 2270),
+          createEnemy('fly', 2310, 1050, 2255, 2425),
+
+          // Pico de Cristal espaciado
+          createEnemy('beetle', 2310, 404, 2240, 2420),
+          createEnemy('fly', 2295, 285, 2245, 2405),
+          createEnemy('beetle', 2625, 404, 2610, 2820),
+          createEnemy('fly', 2735, 170, 2685, 2850),
+          createEnemy('beetle', 3045, 404, 3030, 3210),
+          createEnemy('fly', 3115, 265, 3065, 3230),
+
+          // Tierras de Descanso espaciado
+          createEnemy('beetle', 3500, 394, 3490, 3570),
+          createEnemy('fly', 3495, 275, 3445, 3600),
+          createEnemy('beetle', 4020, 394, 4010, 4250),
+          createEnemy('fly', 3920, 165, 3865, 4040),
+          createEnemy('beetle', 4280, 394, 4120, 4360),
+
+          // Ciudad de Lágrimas espaciado
+          createEnemy('beetle', 2670, 814, 2630, 2820),
+          createEnemy('fly', 2630, 685, 2585, 2730),
+          createEnemy('beetle', 3160, 814, 3155, 3220),
+          createEnemy('fly', 3020, 495, 2965, 3135),
+          createEnemy('beetle', 3500, 814, 3495, 3600),
+          createEnemy('fly', 3465, 660, 3405, 3590),
+
+          // Canales Reales espaciado
+          createEnemy('beetle', 2710, 1334, 2690, 2820),
+          createEnemy('fly', 2695, 1205, 2645, 2800),
+          createEnemy('beetle', 3060, 1334, 3000, 3250),
+          createEnemy('fly', 3120, 1065, 3065, 3240),
+          createEnemy('beetle', 3500, 1334, 3490, 3660),
+          createEnemy('fly', 3385, 1195, 3315, 3525),
+
+          // Nido Profundo espaciado
+          createEnemy('beetle', 345, 1354, 330, 405),
+          createEnemy('fly', 310, 1225, 255, 420),
+          createEnemy('beetle', 625, 1354, 610, 725),
+          createEnemy('fly', 745, 1050, 695, 855),
+          createEnemy('beetle', 1040, 1354, 1030, 1135),
+          createEnemy('fly', 1175, 1215, 1115, 1290),
+
+          // Cuenca Antigua espaciado
+          createEnemy('beetle', 3955, 1354, 3910, 4030),
+          createEnemy('fly', 3935, 1225, 3875, 4050),
+          createEnemy('beetle', 4285, 1354, 4275, 4375),
+          createEnemy('fly', 4380, 985, 4315, 4500),
+          createEnemy('beetle', 4645, 1354, 4630, 4815),
+          createEnemy('fly', 4935, 1185, 4865, 5075)
+        ];
+
+        geos = [];
+        slashes = [];
+        projectiles = [];
+        particles = [];
+        spores = Array.from({ length: 85 }, () => ({
+          x: Math.random() * WORLD_W,
+          y: Math.random() * WORLD_H,
+          r: 1 + Math.random() * 2.2,
+          s: 12 + Math.random() * 24,
+          p: Math.random() * Math.PI * 2
+        }));
+      }
+
+      function resetPlayer() {
+        player.x = 720;
+        player.y = 918;
+        player.vx = 0;
+        player.vy = 0;
+        player.facing = 1;
+        player.bonusMasks = 0;
+        player.bonusSoul = 0;
+        player.nailBonus = 0;
+        player.soul = 66;
+        player.invuln = 0;
+        player.dashTimer = 0;
+        player.dashCd = 0;
+        player.cdashCharge = 0;
+        player.cdashActive = false;
+        player.diveActive = false;
+        player.healTimer = 0;
+        player.spawnX = 640;
+        player.spawnY = 960;
+        geoCount = 180;
+        simpleKeys = 1;
+        loveKeys = 0;
+        purchased = new Set();
+        discovered = new Set(['crossroads']);
+        mapRevealed = false;
+        activeBench = benches[0];
+        applyStats(true);
+        const startRoom = getRoomAt(player.x + player.w / 2, player.y + player.h / 2);
+        const rx = startRoom.x + startRoom.w * 0.5 - viewW * 0.5;
+        const ry = startRoom.y + startRoom.h * 0.5 - viewH * 0.5;
+        camera.x = Math.max(0, Math.min(Math.max(0, WORLD_W - viewW), rx));
+        camera.y = Math.max(0, Math.min(Math.max(0, WORLD_H - viewH), ry));
+      }
+
+      function startGame() {
+        Sound.init();
+        resizeCanvas();
+        if (!platforms.length) initWorld();
+        resetPlayer();
+        initWorld();
+        gameState = 'playing';
+        ui.startScreen.classList.add('hidden');
+        ui.pauseScreen.classList.add('hidden');
+        ui.benchScreen.classList.add('hidden');
+        ui.shopScreen.classList.add('hidden');
+        ui.mapScreen.classList.add('hidden');
+        ui.hud.classList.remove('hidden');
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0 || viewW < 640) {
+          ui.touchControls.classList.remove('hidden');
+        }
+        showZoneBanner('Cruce Olvidado');
+        updateHUD();
+        if (!rafId) {
+          lastTime = performance.now();
+          rafId = requestAnimationFrame(loop);
+        }
+      }
+
+      function restartGame() {
+        initWorld();
+        resetPlayer();
+        gameState = 'playing';
+        ui.pauseScreen.classList.add('hidden');
+        showZoneBanner('Cruce Olvidado');
+      }
+
+      function showZoneBanner(name) {
+        ui.zoneBannerText.textContent = name;
+        ui.zoneBanner.style.opacity = '1';
+        bannerTimer = 2.4;
+      }
+
+      function updateHUD() {
+        const pct = Math.max(0, Math.min(100, (player.soul / player.maxSoul) * 100));
+        ui.soulFill.style.height = pct + '%';
+        ui.soulText.textContent = Math.floor(player.soul);
+        ui.geo.textContent = geoCount;
+        ui.simpleKey.textContent = simpleKeys;
+        ui.loveKey.textContent = loveKeys;
+
+        const baseMax = 5 + player.bonusMasks + (hasCharm('heart') ? 2 : 0);
+        const blueCount = hasCharm('joni') ? 4 : 0;
+        const normalMax = hasCharm('joni') ? 0 : baseMax;
+        let html = '';
+
+        for (let i = 0; i < normalMax; i++) {
+          const full = i < player.hp;
+          html += `<svg width="20" height="20" viewBox="0 0 24 24" class="drop-shadow">
+            <path d="M12 2C7.5 2 4 5.5 4 10.5C4 16 9.5 20.5 12 22.5C14.5 20.5 20 16 20 10.5C20 5.5 16.5 2 12 2Z"
+              fill="${full ? '#f8fafc' : '#1e293b'}" stroke="#cbd5e1" stroke-width="1.8"/>
+            <circle cx="9.2" cy="10.2" r="1.8" fill="${full ? '#0f172a' : '#475569'}"/>
+            <circle cx="14.8" cy="10.2" r="1.8" fill="${full ? '#0f172a' : '#475569'}"/>
+          </svg>`;
+        }
+        for (let i = 0; i < blueCount; i++) {
+          const full = (normalMax + i) < player.hp;
+          html += `<svg width="20" height="20" viewBox="0 0 24 24" class="drop-shadow">
+            <path d="M12 2C7.5 2 4 5.5 4 10.5C4 16 9.5 20.5 12 22.5C14.5 20.5 20 16 20 10.5C20 5.5 16.5 2 12 2Z"
+              fill="${full ? '#38bdf8' : '#0f172a'}" stroke="#bae6fd" stroke-width="1.8"/>
+            <circle cx="9.2" cy="10.2" r="1.8" fill="#082f49"/>
+            <circle cx="14.8" cy="10.2" r="1.8" fill="#082f49"/>
+          </svg>`;
+        }
+        ui.masks.innerHTML = html;
+
+        const z = getZoneAt(player.x + player.w / 2, player.y + player.h / 2);
+        ui.zoneName.textContent = z.name;
+        ui.zoneDot.style.backgroundColor = z.accent;
+      }
+
+      /*********************************************************************
+       * 5. CONTROLES (TECLADO, RATÓN Y TÁCTIL)
+       *********************************************************************/
+      const keys = Object.create(null);
+
+      function triggerInteract() {
+        if (gameState !== 'playing') return;
+        if (nearbyPortal) {
+          if (nearbyPortal.lock && !nearbyPortal.unlocked) {
+            if (nearbyPortal.lock === 'love' && loveKeys > 0) {
+              loveKeys -= 1;
+              nearbyPortal.unlocked = true;
+              Sound.bench();
+              spawnParticles(nearbyPortal.x + nearbyPortal.w / 2, nearbyPortal.y + nearbyPortal.h / 2, '#fda4af', 16, 220);
+            } else if (nearbyPortal.lock === 'simple' && simpleKeys > 0) {
+              simpleKeys -= 1;
+              nearbyPortal.unlocked = true;
+              Sound.bench();
+              spawnParticles(nearbyPortal.x + nearbyPortal.w / 2, nearbyPortal.y + nearbyPortal.h / 2, '#fde047', 16, 220);
+            } else {
+              Sound.hurt();
+              return;
+            }
+          }
+          player.x = nearbyPortal.toX;
+          player.y = nearbyPortal.toY;
+          player.vx = 0;
+          player.vy = 0;
+          Sound.jump();
+          spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#7dd3fc', 14, 190);
+          return;
+        }
+        if (nearbyBench) openBench(nearbyBench);
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const code = e.code;
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(code)) {
+          e.preventDefault();
+        }
+
+        if (code === 'Escape') {
+          if (gameState === 'bench') return closeBench();
+          if (gameState === 'shop') return closeShop();
+          if (gameState === 'map') return closeMap();
+          if (gameState === 'playing') return openPause();
+          if (gameState === 'paused') return closePause();
+          return;
+        }
+
+        if (code === 'KeyM' || code === 'Tab') {
+          if (gameState === 'playing') return openMap();
+          if (gameState === 'map') return closeMap();
+          return;
+        }
+
+        if (gameState === 'menu' && (code === 'Enter' || code === 'Space')) {
+          startGame();
+          return;
+        }
+
+        const firstPress = !keys[code];
+        keys[code] = true;
+
+        if (gameState !== 'playing' || !firstPress) return;
+        Sound.init();
+
+        if (code === 'Space' || code === 'KeyW' || code === 'KeyZ') {
+          player.jumpBuffer = 0.14;
+        }
+        if (code === 'KeyJ' || code === 'KeyX') {
+          doNailAttack();
+        }
+        if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyK' || code === 'KeyC') {
+          doDash();
+        }
+        if (code === 'KeyQ' || code === 'KeyF') {
+          doSpell();
+        }
+        if (code === 'KeyE') {
+          triggerInteract();
+        }
+        if (code === 'ArrowDown' && nearbyBench) {
+          openBench(nearbyBench);
+        }
+        if (code === 'KeyG' && nearbyVendor) {
+          openShop(nearbyVendor);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        keys[e.code] = false;
+        if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'KeyZ') {
+          if (player.vy < -160) player.vy *= 0.55;
+        }
+        if (e.code === 'KeyH') {
+          player.cdashCharge = 0;
+        }
+      });
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (gameState !== 'playing') return;
+        Sound.init();
+        if (e.button === 0) doNailAttack();
+        if (e.button === 2) doDash();
+      });
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      document.querySelectorAll('[data-touch]').forEach((btn) => {
+        const code = btn.getAttribute('data-touch');
+        const press = (ev) => {
+          ev.preventDefault();
+          Sound.init();
+          const wasDown = !!keys[code];
+          keys[code] = true;
+          if (gameState !== 'playing' || wasDown) return;
+          if (code === 'Space') player.jumpBuffer = 0.14;
+          if (code === 'KeyJ') doNailAttack();
+          if (code === 'ShiftLeft') doDash();
+          if (code === 'KeyQ') doSpell();
+          if (code === 'KeyE') triggerInteract();
+        };
+        const release = (ev) => {
+          ev.preventDefault();
+          keys[code] = false;
+        };
+        btn.addEventListener('touchstart', press, { passive: false });
+        btn.addEventListener('touchend', release, { passive: false });
+        btn.addEventListener('touchcancel', release, { passive: false });
+      });
+
+      /*********************************************************************
+       * 6. ACCIONES DE COMBATE Y HABILIDADES
+       *********************************************************************/
+      function getNailDamage() {
+        let dmg = 1 + player.nailBonus;
+        if (hasCharm('strength')) dmg *= 1.5;
+        return dmg;
+      }
+
+      function getNailReach() {
+        let reach = 58;
+        if (hasCharm('longnail')) reach *= 1.25;
+        if (hasCharm('pride')) reach *= 1.45;
+        return reach;
+      }
+
+      function doNailAttack() {
+        if (player.attackCd > 0 || player.cdashActive) return;
+        const cd = hasCharm('quickslash') ? 0.17 : 0.28;
+        player.attackCd = cd;
+        Sound.slash();
+
+        const up = !!(keys['KeyW'] || keys['ArrowUp']);
+        const down = !!(keys['KeyS'] || keys['ArrowDown']) && !player.onGround;
+        const reach = getNailReach();
+        const cx = player.x + player.w / 2;
+        const cy = player.y + player.h / 2;
+
+        let dir = player.facing;
+        let box = { x: cx + (player.facing > 0 ? 4 : -reach - 4), y: cy - 24, w: reach, h: 48 };
+        if (up) {
+          dir = 2;
+          box = { x: cx - 32, y: cy - reach - 8, w: 64, h: reach };
+        } else if (down) {
+          dir = 3;
+          box = { x: cx - 32, y: cy + 8, w: 64, h: reach };
+        }
+
+        slashes.push({ x: box.x, y: box.y, w: box.w, h: box.h, dir, life: 0.12, maxLife: 0.12 });
+
+        let hitAny = false;
+        for (const e of enemies) {
+          if (e.hp <= 0) continue;
+          if (rectOverlap(box, e)) {
+            damageEnemy(e, getNailDamage(), dir);
+            hitAny = true;
+          }
+        }
+
+        for (const sp of spikes) {
+          if (dir === 3 && rectOverlap(box, sp)) {
+            player.vy = -470;
+            player.doubleJumpReady = true;
+            Sound.jump();
+            spawnParticles(cx, player.y + player.h, '#e2e8f0', 8, 140);
+          }
+        }
+
+        if (hitAny) {
+          let soulGain = 11;
+          if (hasCharm('soulcatcher')) soulGain *= 1.5;
+          if (hasCharm('souleater')) soulGain *= 2;
+          player.soul = Math.min(player.maxSoul, player.soul + soulGain);
+          if (dir === 3) {
+            player.vy = -480;
+            player.doubleJumpReady = true;
+          } else if (dir === 0 || dir === 1) {
+            player.vx = -player.facing * 210;
+          }
+          updateHUD();
+        }
+      }
+
+      function doDash() {
+        if (player.dashCd > 0 || player.dashTimer > 0) return;
+        player.cdashActive = false;
+        player.cdashCharge = 0;
+        const cd = hasCharm('dashmaster') ? 0.34 : 0.62;
+        player.dashTimer = 0.17;
+        player.dashCd = cd;
+        player.invuln = Math.max(player.invuln, 0.24);
+        player.vx = player.facing * 690;
+        player.vy = 0;
+        Sound.dash();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#94a3b8', 10, 160);
+      }
+
+      function doSpell() {
+        const cost = 33;
+        if (player.soul < cost || player.cdashActive) return;
+        player.soul -= cost;
+        Sound.spell();
+
+        const up = !!(keys['KeyW'] || keys['ArrowUp']);
+        const down = !!(keys['KeyS'] || keys['ArrowDown']) && !player.onGround;
+        const scale = hasCharm('shaman') ? 1.5 : 1.0;
+        const dmg = (hasCharm('shaman') ? 4.5 : 3.0) + player.nailBonus * 0.5;
+        const cx = player.x + player.w / 2;
+        const cy = player.y + player.h / 2;
+
+        if (down) {
+          player.diveActive = true;
+          player.invuln = Math.max(player.invuln, 0.45);
+          player.vy = 760;
+          player.vx = 0;
+          slashes.push({ x: cx - 54 * scale, y: player.y + player.h - 10, w: 108 * scale, h: 46, dir: 3, life: 0.25, maxLife: 0.25, spell: true });
+          for (const e of enemies) {
+            if (e.hp > 0 && Math.abs(e.x + e.w / 2 - cx) < 95 * scale && Math.abs(e.y + e.h / 2 - cy) < 110 * scale) {
+              damageEnemy(e, dmg, 3);
+            }
+          }
+        } else if (up) {
+          slashes.push({ x: cx - 48 * scale, y: player.y - 115 * scale, w: 96 * scale, h: 115 * scale, dir: 2, life: 0.26, maxLife: 0.26, spell: true });
+          for (const e of enemies) {
+            if (e.hp > 0 && Math.abs(e.x + e.w / 2 - cx) < 80 * scale && e.y + e.h <= player.y + 10 && e.y >= player.y - 140 * scale) {
+              damageEnemy(e, dmg, 2);
+            }
+          }
+        } else {
+          projectiles.push({
+            x: cx + player.facing * 18 - 18 * scale,
+            y: cy - 16 * scale,
+            w: 36 * scale,
+            h: 32 * scale,
+            vx: player.facing * 560,
+            dmg,
+            life: 1.15
+          });
+        }
+        updateHUD();
+      }
+
+      function damageEnemy(e, dmg, dir) {
+        e.hp -= dmg;
+        e.flash = 0.14;
+        camera.shake = Math.max(camera.shake, 5);
+        Sound.hit();
+        spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#e0f2fe', 7, 170);
+
+        if (dir === 0 || dir === 1) {
+          e.vx = (dir === 1 ? 1 : -1) * 150;
+        }
+        if (e.hp <= 0) {
+          e.hp = 0;
+          spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#f8fafc', 16, 220);
+          if (e.type === 'aspid_mother') {
+            enemies.push(createEnemy('aspid_hatchling', e.x - 10, e.y + 10, e.minX, e.maxX));
+            enemies.push(createEnemy('aspid_hatchling', e.x + 18, e.y + 10, e.minX, e.maxX));
+          }
+          const baseGeo = e.type === 'husk_guard' ? 35 : e.type === 'gruzzer_mother' ? 28 : 10;
+          const mult = hasCharm('swarm') ? 2 : 1;
+          const totalGeo = baseGeo * mult;
+          const coins = Math.min(6, Math.max(2, Math.floor(totalGeo / 4)));
+          const perCoin = Math.max(1, Math.round(totalGeo / coins));
+          for (let i = 0; i < coins; i++) {
+            geos.push({
+              x: e.x + e.w / 2,
+              y: e.y + e.h / 2,
+              vx: (Math.random() - 0.5) * 240,
+              vy: -150 - Math.random() * 140,
+              val: perCoin,
+              life: 14
+            });
+          }
+        }
+      }
+
+      function hurtPlayer(sourceX) {
+        if (player.invuln > 0 || player.dashTimer > 0 || player.cdashActive) return;
+        player.hp = Math.max(0, player.hp - 1);
+        player.invuln = hasCharm('stalwart') ? 1.85 : 1.15;
+        player.cdashCharge = 0;
+        player.cdashActive = false;
+        player.healTimer = 0;
+        camera.shake = 10;
+        Sound.hurt();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#fda4af', 12, 200);
+
+        if (hasCharm('grubsong')) {
+          player.soul = Math.min(player.maxSoul, player.soul + 15);
+        }
+        if (hasCharm('thorns')) {
+          const cx = player.x + player.w / 2;
+          const cy = player.y + player.h / 2;
+          slashes.push({ x: cx - 58, y: cy - 58, w: 116, h: 116, dir: 1, life: 0.2, maxLife: 0.2, spell: true });
+          for (const e of enemies) {
+            if (e.hp > 0 && Math.hypot((e.x + e.w / 2) - cx, (e.y + e.h / 2) - cy) < 92) {
+              damageEnemy(e, 1.5, 1);
+            }
+          }
+        }
+
+        const dir = (player.x + player.w / 2) < sourceX ? -1 : 1;
+        player.vx = dir * 260;
+        player.vy = -260;
+
+        if (player.hp <= 0) {
+          respawnAtBench();
+          return;
+        }
+        updateHUD();
+      }
+
+      function respawnAtBench() {
+        player.x = player.spawnX;
+        player.y = player.spawnY - 46;
+        player.vx = 0;
+        player.vy = 0;
+        player.invuln = 1.4;
+        applyStats(true);
+        Sound.bench();
+        spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#bae6fd', 18, 200);
+      }
+
+      function spawnParticles(x, y, color, count, speed) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const sp = (0.3 + Math.random() * 0.7) * speed;
+          particles.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp - 40,
+            r: 2 + Math.random() * 3,
+            color,
+            life: 0.35 + Math.random() * 0.35,
+            maxLife: 0.7
+          });
+        }
+      }
+
+      /*********************************************************************
+       * 7. FÍSICA, COLISIONES E IA DE ENEMIGOS
+       *********************************************************************/
+      function rectOverlap(a, b) {
+        return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+      }
+
+      function update(dt) {
+        time += dt;
+        if (bannerTimer > 0) {
+          bannerTimer -= dt;
+          if (bannerTimer <= 0) ui.zoneBanner.style.opacity = '0';
+        }
+        if (camera.shake > 0) camera.shake = Math.max(0, camera.shake - dt * 28);
+
+        for (const sp of spores) {
+          sp.y -= sp.s * dt;
+          sp.x += Math.sin(time * 1.3 + sp.p) * 14 * dt;
+          if (sp.y < 0) { sp.y = WORLD_H; sp.x = Math.random() * WORLD_W; }
+        }
+
+        if (gameState !== 'playing') return;
+
+        player.attackCd = Math.max(0, player.attackCd - dt);
+        player.dashCd = Math.max(0, player.dashCd - dt);
+        player.invuln = Math.max(0, player.invuln - dt);
+        player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+        player.capePhase += dt * 9;
+
+        const moveSpeed = (hasCharm('sprintmaster') ? 355 : 285);
+        const left = !!(keys['KeyA'] || keys['ArrowLeft']);
+        const right = !!(keys['KeyD'] || keys['ArrowRight']);
+
+        if (keys['KeyH'] && player.onGround && !player.cdashActive && player.soul >= 0) {
+          player.cdashCharge += dt;
+          player.vx = 0;
+          if (Math.random() < 0.45) spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#f0abfc', 1, 70);
+          if (player.cdashCharge >= 0.42) {
+            player.cdashActive = true;
+            player.cdashCharge = 0;
+            player.invuln = Math.max(player.invuln, 0.55);
+            Sound.spell();
+          }
+        } else if (!keys['KeyH']) {
+          player.cdashCharge = 0;
+        }
+
+        if (player.cdashActive) {
+          player.vx = player.facing * 920;
+          player.vy = 0;
+          if (Math.random() < 0.7) spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#e879f9', 2, 110);
+          if (left && player.facing > 0 || right && player.facing < 0 || player.wallDir !== 0) {
+            player.cdashActive = false;
+            player.vx = 0;
+          }
+        } else if (player.dashTimer > 0) {
+          player.dashTimer -= dt;
+        } else {
+          if (left && !right) {
+            player.vx = -moveSpeed;
+            player.facing = -1;
+          } else if (right && !left) {
+            player.vx = moveSpeed;
+            player.facing = 1;
+          } else {
+            player.vx *= Math.pow(0.001, dt);
+            if (Math.abs(player.vx) < 6) player.vx = 0;
+          }
+
+          if ((keys['KeyV'] || keys['KeyR']) && player.onGround && player.soul >= 33 && player.hp < player.maxHp && !hasCharm('joni')) {
+            player.vx = 0;
+            player.healTimer += dt;
+            if (Math.random() < 0.35) spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#ffffff', 1, 65);
+            if (player.healTimer >= 0.65) {
+              player.healTimer = 0;
+              player.soul -= 33;
+              player.hp = Math.min(player.maxHp, player.hp + 1);
+              Sound.heal();
+              spawnParticles(player.x + player.w / 2, player.y + player.h / 2, '#e0f2fe', 14, 150);
+              updateHUD();
+            }
+          } else {
+            player.healTimer = 0;
+          }
+
+          const maxFall = (player.wallDir !== 0 && player.vy > 0) ? 115 : 780;
+          player.vy = Math.min(maxFall, player.vy + 1680 * dt);
+        }
+
+        if (player.jumpBuffer > 0) {
+          if (player.coyote > 0) {
+            player.vy = -560;
+            player.onGround = false;
+            player.coyote = 0;
+            player.jumpBuffer = 0;
+            Sound.jump();
+            spawnParticles(player.x + player.w / 2, player.y + player.h, '#cbd5e1', 6, 110);
+          } else if (player.wallDir !== 0 && !player.onGround) {
+            player.vy = -530;
+            player.vx = -player.wallDir * 360;
+            player.facing = -player.wallDir;
+            player.jumpBuffer = 0;
+            player.doubleJumpReady = true;
+            Sound.jump();
+            spawnParticles(player.x + (player.wallDir > 0 ? player.w : 0), player.y + player.h / 2, '#e2e8f0', 8, 130);
+          } else if (player.doubleJumpReady) {
+            player.vy = -500;
+            player.doubleJumpReady = false;
+            player.jumpBuffer = 0;
+            Sound.jump();
+            spawnParticles(player.x + player.w / 2, player.y + player.h, '#f8fafc', 10, 140);
+          }
+        }
+
+        // Movimiento horizontal y colisión con plataformas/muros
+        player.x += player.vx * dt;
+        player.wallDir = 0;
+        for (const p of platforms) {
+          if (rectOverlap(player, p)) {
+            if (player.vx > 0) {
+              player.x = p.x - player.w;
+              player.vx = 0;
+              player.wallDir = 1;
+            } else if (player.vx < 0) {
+              player.x = p.x + p.w;
+              player.vx = 0;
+              player.wallDir = -1;
+            }
+          }
+        }
+
+        // Movimiento vertical y colisión con suelo/techos
+        const wasOnGround = player.onGround;
+        player.onGround = false;
+        player.y += player.vy * dt;
+        for (const p of platforms) {
+          if (rectOverlap(player, p)) {
+            if (player.vy > 0) {
+              player.y = p.y - player.h;
+              if (player.diveActive) {
+                player.diveActive = false;
+                camera.shake = 7;
+                spawnParticles(player.x + player.w / 2, p.y, '#bae6fd', 14, 180);
+              }
+              player.vy = 0;
+              player.onGround = true;
+              player.coyote = 0.1;
+              player.doubleJumpReady = true;
+            } else if (player.vy < 0) {
+              player.y = p.y + p.h;
+              player.vy = 0;
+            }
+          }
+        }
+        if (!player.onGround && wasOnGround) {
+          player.coyote = 0.1;
+        } else if (!player.onGround) {
+          player.coyote = Math.max(0, player.coyote - dt);
+        }
+
+        if (player.y > WORLD_H - 40) {
+          hurtPlayer(player.x);
+          if (player.hp > 0) respawnAtBench();
+        }
+
+        for (const sp of spikes) {
+          const hitBox = { x: sp.x + 6, y: sp.y + 6, w: sp.w - 12, h: sp.h - 6 };
+          if (rectOverlap(player, hitBox)) {
+            hurtPlayer(sp.x + sp.w / 2);
+            if (player.hp > 0 && !player.onGround) {
+              player.y = sp.y - player.h - 4;
+              player.vy = -340;
+            }
+          }
+        }
+
+        // Detectar banco, tienda, puerta y llaves cercanas
+        nearbyBench = null;
+        for (const b of benches) {
+          const bBox = { x: b.x - 28, y: b.y - 46, w: 56, h: 52 };
+          if (rectOverlap(player, bBox)) {
+            nearbyBench = b;
+            break;
+          }
+        }
+        ui.benchPrompt.classList.toggle('hidden', !nearbyBench);
+
+        nearbyVendor = null;
+        for (const v of VENDORS) {
+          const vBox = { x: v.x - 36, y: v.y - 64, w: 72, h: 68 };
+          if (rectOverlap(player, vBox)) {
+            nearbyVendor = v;
+            break;
+          }
+        }
+        ui.shopPrompt.classList.toggle('hidden', !nearbyVendor);
+
+        nearbyPortal = null;
+        for (const pt of portals) {
+          const pBox = { x: pt.x - 10, y: pt.y - 6, w: pt.w + 20, h: pt.h + 12 };
+          if (rectOverlap(player, pBox)) {
+            nearbyPortal = pt;
+            break;
+          }
+        }
+        if (nearbyPortal) {
+          let label = `Pulsa E: ${nearbyPortal.label}`;
+          if (nearbyPortal.lock === 'simple' && !nearbyPortal.unlocked) {
+            label = `Pulsa E: Abrir con Llave Simple (${simpleKeys > 0 ? 'Tienes' : 'Falta'})`;
+          } else if (nearbyPortal.lock === 'love' && !nearbyPortal.unlocked) {
+            label = `Pulsa E: Abrir con Llave del Amor (${loveKeys > 0 ? 'Tienes' : 'Falta'})`;
+          }
+          ui.doorPrompt.textContent = label;
+          ui.doorPrompt.classList.remove('hidden');
+        } else {
+          ui.doorPrompt.classList.add('hidden');
+        }
+
+        for (const k of pickupKeys) {
+          if (k.collected) continue;
+          const kBox = { x: k.x - 14, y: k.y - 14, w: 28, h: 28 };
+          if (rectOverlap(player, kBox)) {
+            k.collected = true;
+            if (k.kind === 'love') loveKeys += 1;
+            else simpleKeys += 1;
+            Sound.geo();
+            spawnParticles(k.x, k.y, k.kind === 'love' ? '#fb7185' : '#fbbf24', 14, 180);
+            updateHUD();
+          }
+        }
+
+        const z = getZoneAt(player.x + player.w / 2, player.y + player.h / 2);
+        if (!discovered.has(z.id)) discovered.add(z.id);
+        if (z.id !== lastZoneId) {
+          lastZoneId = z.id;
+          showZoneBanner(z.name);
+        }
+        ui.zoneName.textContent = z.name;
+        ui.zoneDot.style.backgroundColor = z.accent;
+
+        // Actualizar enemigos y proyectiles
+        for (const e of enemies) {
+          if (e.hp <= 0) continue;
+          e.flash = Math.max(0, e.flash - dt);
+          e.phase += dt * 2.4;
+          const flying = e.type === 'fly' || e.type === 'gruzzer' || e.type === 'gruzzer_mother' || e.type === 'vengefly' || e.type === 'aspid_hunter' || e.type === 'aspid_mother' || e.type === 'aspid_hatchling';
+
+          const prevX = e.x;
+          if (flying) {
+            e.x += e.dir * Math.abs(e.vx) * dt;
+            e.y = e.baseY + Math.sin(e.phase) * 12;
+            if (e.x <= e.minX) { e.x = e.minX; e.dir = 1; }
+            if (e.x + e.w >= e.maxX) { e.x = e.maxX - e.w; e.dir = -1; }
+          } else {
+            e.x += e.dir * Math.abs(e.vx) * dt;
+            if (e.x <= e.minX) { e.x = e.minX; e.dir = 1; }
+            if (e.x + e.w >= e.maxX) { e.x = e.maxX - e.w; e.dir = -1; }
+          }
+
+          // Evitar que los enemigos atraviesen paredes o muros verticales
+          for (const p of platforms) {
+            if (rectOverlap(e, p)) {
+              if (e.x + e.w * 0.5 > prevX + e.w * 0.5) {
+                e.x = p.x - e.w;
+                e.dir = -1;
+              } else {
+                e.x = p.x + p.w;
+                e.dir = 1;
+              }
+            }
+          }
+
+          if (e.type === 'aspid_hunter' || e.type === 'aspid_mother') {
+            e.shootCd -= dt;
+            const dx = (player.x + player.w / 2) - (e.x + e.w / 2);
+            const dy = (player.y + player.h / 2) - (e.y + e.h / 2);
+            const dist = Math.hypot(dx, dy);
+            if (e.shootCd <= 0 && dist < 440 && dist > 10) {
+              e.shootCd = e.type === 'aspid_mother' ? 3.2 : 2.7;
+              const spd = 145;
+              projectiles.push({
+                x: e.x + e.w / 2 - 5,
+                y: e.y + e.h / 2 - 5,
+                w: 10,
+                h: 10,
+                vx: (dx / dist) * spd,
+                vy: (dy / dist) * spd,
+                dmg: 1,
+                fromEnemy: true,
+                life: 3.2
+              });
+            }
+          }
+
+          if (rectOverlap(player, e)) {
+            if (player.diveActive) {
+              damageEnemy(e, 2.5, 3);
+            } else {
+              hurtPlayer(e.x + e.w / 2);
+            }
+          }
+        }
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.x += p.vx * dt;
+          p.y += (p.vy || 0) * dt;
+          p.life -= dt;
+          if (p.life <= 0) { projectiles.splice(i, 1); continue; }
+
+          // Colisión de proyectiles (enemigos y del Caballero) contra paredes/plataformas sólidas
+          let hitWall = false;
+          for (const plat of platforms) {
+            if (rectOverlap(p, plat)) {
+              hitWall = true;
+              break;
+            }
+          }
+          if (hitWall) {
+            spawnParticles(p.x + p.w / 2, p.y + p.h / 2, p.fromEnemy ? '#fb923c' : '#bae6fd', 6, 120);
+            projectiles.splice(i, 1);
+            continue;
+          }
+
+          if (p.fromEnemy) {
+            if (rectOverlap(player, p)) {
+              hurtPlayer(p.x + p.w / 2);
+              projectiles.splice(i, 1);
+            }
+          } else {
+            let hit = false;
+            for (const e of enemies) {
+              if (e.hp > 0 && rectOverlap(p, e)) {
+                damageEnemy(e, p.dmg, p.vx > 0 ? 1 : 0);
+                hit = true;
+              }
+            }
+            if (hit) projectiles.splice(i, 1);
+          }
+        }
+
+        for (let i = slashes.length - 1; i >= 0; i--) {
+          slashes[i].life -= dt;
+          if (slashes[i].life <= 0) slashes.splice(i, 1);
+        }
+
+        for (let i = geos.length - 1; i >= 0; i--) {
+          const g = geos[i];
+          g.life -= dt;
+          if (g.life <= 0) { geos.splice(i, 1); continue; }
+          const pcx = player.x + player.w / 2;
+          const pcy = player.y + player.h / 2;
+          const dx = pcx - g.x;
+          const dy = pcy - g.y;
+          const dist = Math.hypot(dx, dy);
+          const magnetRange = hasCharm('swarm') ? 260 : 85;
+          if (dist < magnetRange && dist > 1) {
+            const pull = hasCharm('swarm') ? 460 : 240;
+            g.vx += (dx / dist) * pull * dt * 5;
+            g.vy += (dy / dist) * pull * dt * 5;
+          } else {
+            g.vy += 950 * dt;
+          }
+          g.x += g.vx * dt;
+          g.y += g.vy * dt;
+          for (const p of platforms) {
+            if (g.x > p.x && g.x < p.x + p.w && g.y + 8 > p.y && g.y - 8 < p.y + p.h && g.vy > 0) {
+              g.y = p.y - 8;
+              g.vy = -g.vy * 0.35;
+              g.vx *= 0.7;
+            }
+          }
+          if (Math.hypot(pcx - g.x, pcy - g.y) < 28) {
+            geoCount += g.val;
+            Sound.geo();
+            updateHUD();
+            geos.splice(i, 1);
+          }
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const pt = particles[i];
+          pt.x += pt.vx * dt;
+          pt.y += pt.vy * dt;
+          pt.vy += 320 * dt;
+          pt.life -= dt;
+          if (pt.life <= 0) particles.splice(i, 1);
+        }
+
+        const targetX = player.x + player.w / 2 - viewW * 0.5;
+        const targetY = player.y + player.h / 2 - viewH * 0.54;
+        const curRoom = getRoomAt(player.x + player.w / 2, player.y + player.h / 2);
+        const roomMinX = curRoom.x - 36;
+        const roomMaxX = curRoom.x + curRoom.w + 36 - viewW;
+        const roomMinY = curRoom.y - 36;
+        const roomMaxY = curRoom.y + curRoom.h + 36 - viewH;
+
+        const clampedX = roomMaxX >= roomMinX
+          ? Math.max(roomMinX, Math.min(roomMaxX, targetX))
+          : curRoom.x + curRoom.w * 0.5 - viewW * 0.5;
+        const clampedY = roomMaxY >= roomMinY
+          ? Math.max(roomMinY, Math.min(roomMaxY, targetY))
+          : curRoom.y + curRoom.h * 0.5 - viewH * 0.5;
+
+        const safeX = Math.max(0, Math.min(Math.max(0, WORLD_W - viewW), clampedX));
+        const safeY = Math.max(0, Math.min(Math.max(0, WORLD_H - viewH), clampedY));
+        camera.x += (safeX - camera.x) * Math.min(1, dt * 8.5);
+        camera.y += (safeY - camera.y) * Math.min(1, dt * 8.5);
+      }
+
+      /*********************************************************************
+       * 8. RENDERIZADO DEL MUNDO, ENEMIGOS, BANCOS, TIENDAS Y CABALLERO
+       *********************************************************************/
+      function draw() {
+        ctx.clearRect(0, 0, viewW, viewH);
+        const z = getZoneAt(camera.x + viewW * 0.5, camera.y + viewH * 0.5);
+
+        const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+        grad.addColorStop(0, z.bgTop);
+        grad.addColorStop(1, z.bgBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        const sx = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+        const sy = camera.shake > 0 ? (Math.random() - 0.5) * camera.shake : 0;
+        const ox = -camera.x + sx;
+        const oy = -camera.y + sy;
+
+        // Fondo de arcos y pilares sutiles en parallax
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+        const spacing = 220;
+        const startCol = Math.floor((camera.x * 0.5) / spacing) - 1;
+        const endCol = startCol + Math.ceil(viewW / spacing) + 3;
+        for (let c = startCol; c <= endCol; c++) {
+          const px = c * spacing - camera.x * 0.5;
+          ctx.fillRect(px, 0, 26, viewH);
+          ctx.beginPath();
+          ctx.arc(px + 110, 170, 95, Math.PI, 0);
+          ctx.lineWidth = 10;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.025)';
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(ox, oy);
+
+        for (const p of platforms) {
+          if (p.x + p.w < camera.x - 80 || p.x > camera.x + viewW + 80 || p.y + p.h < camera.y - 80 || p.y > camera.y + viewH + 80) continue;
+          const pz = ZONES.find(item => item.id === p.zone) || z;
+
+          // Soportes verticales sutiles bajo plataformas elevadas para que no parezcan flotar
+          if (p.h <= 30 && p.y > pz.y + 40) {
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+            ctx.fillRect(p.x + 18, p.y + p.h, 10, 120);
+            ctx.fillRect(p.x + p.w - 28, p.y + p.h, 10, 120);
+          }
+
+          ctx.fillStyle = pz.stone;
+          ctx.fillRect(p.x, p.y, p.w, p.h);
+          ctx.fillStyle = pz.edge;
+          ctx.fillRect(p.x, p.y, p.w, 4);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
+        }
+
+        for (const sp of spikes) {
+          if (sp.x + sp.w < camera.x - 40 || sp.x > camera.x + viewW + 40) continue;
+          const teeth = Math.max(3, Math.floor(sp.w / 12));
+          const tw = sp.w / teeth;
+          ctx.fillStyle = '#cbd5e1';
+          for (let i = 0; i < teeth; i++) {
+            ctx.beginPath();
+            ctx.moveTo(sp.x + i * tw, sp.y + sp.h);
+            ctx.lineTo(sp.x + (i + 0.5) * tw, sp.y);
+            ctx.lineTo(sp.x + (i + 1) * tw, sp.y + sp.h);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Puertas y entradas entre zonas
+        for (const pt of portals) {
+          if (pt.x + pt.w < camera.x - 60 || pt.x > camera.x + viewW + 60) continue;
+          const locked = pt.lock && !pt.unlocked;
+          ctx.save();
+          ctx.fillStyle = locked ? 'rgba(120, 53, 15, 0.45)' : 'rgba(56, 189, 248, 0.16)';
+          ctx.strokeStyle = locked ? '#fbbf24' : '#7dd3fc';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(pt.x, pt.y, pt.w, pt.h, [16, 16, 2, 2]);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = locked ? '#fde68a' : '#e0f2fe';
+          ctx.font = 'bold 12px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(locked ? (pt.lock === 'love' ? '🔑' : '🗝') : '⤢', pt.x + pt.w / 2, pt.y + pt.h / 2 + 4);
+          ctx.restore();
+        }
+
+        // Llaves recogibles en el mapa
+        for (const k of pickupKeys) {
+          if (k.collected) continue;
+          const bob = Math.sin(time * 4 + k.x) * 4;
+          ctx.save();
+          ctx.fillStyle = k.kind === 'love' ? '#fb7185' : '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(k.x, k.y + bob, 9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(k.kind === 'love' ? '🔑' : '🗝', k.x, k.y + bob + 4);
+          ctx.restore();
+        }
+
+        // Bancos de descanso
+        for (const b of benches) {
+          if (b.x < camera.x - 80 || b.x > camera.x + viewW + 80) continue;
+          const isSaved = activeBench && activeBench.id === b.id;
+          ctx.save();
+          const glow = ctx.createRadialGradient(b.x, b.y - 22, 4, b.x, b.y - 22, isSaved ? 68 : 44);
+          glow.addColorStop(0, isSaved ? 'rgba(253, 224, 71, 0.28)' : 'rgba(251, 191, 36, 0.14)');
+          glow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(b.x, b.y - 22, isSaved ? 68 : 44, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(b.x - 22, b.y - 12, 44, 5);
+          ctx.fillRect(b.x - 18, b.y - 7, 4, 7);
+          ctx.fillRect(b.x + 14, b.y - 7, 4, 7);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x - 20, b.y - 24, 40, 12);
+          ctx.restore();
+        }
+
+        // Comerciantes / Tiendas (NPCs)
+        for (const v of VENDORS) {
+          if (v.x < camera.x - 80 || v.x > camera.x + viewW + 80) continue;
+          ctx.save();
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+          ctx.beginPath();
+          ctx.arc(v.x, v.y - 26, 36, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.arc(v.x, v.y - 20, 14, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#6ee7b7';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#ecfdf5';
+          ctx.font = '600 11px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${v.icon} ${v.name}`, v.x, v.y - 42);
+          ctx.restore();
+        }
+
+        // Enemigos con estilos fieles a Cruce Olvidado y barra de vida si reciben daño
+        for (const e of enemies) {
+          if (e.hp <= 0) continue;
+          if (e.x + e.w < camera.x - 80 || e.x > camera.x + viewW + 80 || e.y + e.h < camera.y - 80 || e.y > camera.y + viewH + 80) continue;
+          drawEnemy(e);
+        }
+
+        for (const g of geos) {
+          ctx.fillStyle = '#7dd3fc';
+          ctx.beginPath();
+          ctx.moveTo(g.x, g.y - 6);
+          ctx.lineTo(g.x + 5, g.y);
+          ctx.lineTo(g.x, g.y + 6);
+          ctx.lineTo(g.x - 5, g.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        for (const p of projectiles) {
+          ctx.fillStyle = p.fromEnemy ? '#fb923c' : '#e0f2fe';
+          ctx.beginPath();
+          ctx.ellipse(p.x + p.w / 2, p.y + p.h / 2, p.w / 2, p.h / 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        for (const sl of slashes) {
+          const alpha = Math.max(0, sl.life / sl.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = sl.spell ? 'rgba(186, 230, 253, 0.45)' : 'rgba(248, 250, 252, 0.36)';
+          ctx.strokeStyle = sl.spell ? '#7dd3fc' : '#ffffff';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.roundRect(sl.x, sl.y, sl.w, sl.h, 14);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // El Caballero
+        drawKnight();
+
+        // Partículas y esporas
+        for (const pt of particles) {
+          ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.28)';
+        for (const sp of spores) {
+          if (sp.x < camera.x || sp.x > camera.x + viewW || sp.y < camera.y || sp.y > camera.y + viewH) continue;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      function drawEnemy(e) {
+        ctx.save();
+        const flash = e.flash > 0;
+        const shell = flash ? '#ffffff' : '#3c4357';
+        const mask = flash ? '#ffffff' : '#d8cfe0';
+        const eye = '#f97316';
+        const amber = flash ? '#ffffff' : '#ea8c38';
+        const cx = e.x + e.w / 2;
+        const cy = e.y + e.h / 2;
+
+        ctx.translate(cx, cy);
+        if (e.dir < 0 && e.type !== 'gruzzer_mother' && e.type !== 'aspid_mother') {
+          ctx.scale(-1, 1);
+        }
+
+        if (e.type === 'fly' || e.type === 'gruzzer' || e.type === 'gruzzer_mother' || e.type === 'vengefly' || e.type === 'aspid_hunter' || e.type === 'aspid_mother' || e.type === 'aspid_hatchling') {
+          const wingFlap = Math.sin(time * 28 + e.phase) * 0.45;
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.42)';
+          ctx.beginPath();
+          ctx.ellipse(-2, -e.h * 0.28, e.w * 0.34, e.h * 0.14, -0.4 + wingFlap, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(4, -e.h * 0.28, e.w * 0.32, e.h * 0.13, 0.4 - wingFlap, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (e.type === 'aspid_hunter' || e.type === 'aspid_mother') {
+          ctx.fillStyle = amber;
+          ctx.beginPath();
+          ctx.ellipse(0, e.h * 0.18, e.w * 0.42, e.h * 0.34, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = mask;
+          ctx.beginPath();
+          ctx.arc(2, -e.h * 0.16, e.w * 0.28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = eye;
+          ctx.beginPath();
+          ctx.arc(6, -e.h * 0.16, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (e.type === 'gruzzer_mother') {
+          ctx.fillStyle = shell;
+          ctx.beginPath();
+          ctx.ellipse(2, 3, e.w * 0.46, e.h * 0.42, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = mask;
+          ctx.beginPath();
+          ctx.ellipse(-e.w * 0.28, -2, e.w * 0.22, e.h * 0.34, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(-e.w * 0.34, -4, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (e.type === 'husk_guard') {
+          ctx.fillStyle = shell;
+          ctx.beginPath();
+          ctx.ellipse(0, 4, e.w * 0.44, e.h * 0.44, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(-e.w * 0.34, -e.h * 0.12, e.w * 0.24, e.h * 0.14, -0.25, 0, Math.PI * 2);
+          ctx.ellipse(e.w * 0.34, -e.h * 0.12, e.w * 0.24, e.h * 0.14, 0.25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = mask;
+          ctx.beginPath();
+          ctx.arc(4, -e.h * 0.26, e.w * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = eye;
+          ctx.beginPath();
+          ctx.arc(8, -e.h * 0.26, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = shell;
+          ctx.beginPath();
+          ctx.ellipse(0, 2, e.w * 0.42, e.h * 0.4, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = mask;
+          ctx.beginPath();
+          ctx.arc(e.w * 0.14, -e.h * 0.16, Math.min(e.w, e.h) * 0.27, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = eye;
+          ctx.beginPath();
+          ctx.arc(e.w * 0.24, -e.h * 0.16, 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Barra de vida compacta solo cuando el enemigo ha recibido daño
+        if (e.hp > 0 && e.hp < e.maxHp) {
+          const bw = Math.max(24, e.w);
+          const bh = 4;
+          const by = -e.h * 0.5 - 10;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+          ctx.fillRect(-bw / 2, by, bw, bh);
+          ctx.fillStyle = '#f87171';
+          ctx.fillRect(-bw / 2 + 1, by + 1, Math.max(0, (bw - 2) * (e.hp / e.maxHp)), bh - 2);
+        }
+
+        ctx.restore();
+      }
+
+      function drawKnight() {
+        if (player.invuln > 0 && Math.floor(player.invuln * 18) % 2 === 0) return;
+        const cx = player.x + player.w / 2;
+        const cy = player.y + player.h / 2;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+
+        // Capa ondeante
+        ctx.fillStyle = player.cdashActive ? '#e879f9' : '#1e293b';
+        ctx.beginPath();
+        ctx.moveTo(-8, -2);
+        const wave = Math.sin(player.capePhase) * 4;
+        ctx.lineTo(-player.facing * 16, 18 + wave);
+        ctx.lineTo(0, 15 - wave * 0.5);
+        ctx.lineTo(player.facing * 16, 18 + wave);
+        ctx.lineTo(8, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Máscara blanca y cuernos
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.ellipse(0, -5, 12, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(-7, -14);
+        ctx.quadraticCurveTo(-13, -27, -5, -30);
+        ctx.quadraticCurveTo(-3, -21, -2, -16);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(7, -14);
+        ctx.quadraticCurveTo(13, -27, 5, -30);
+        ctx.quadraticCurveTo(3, -21, 2, -16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Ojos vacíos
+        ctx.fillStyle = '#090d16';
+        const eyeShift = player.facing * 2.2;
+        ctx.beginPath();
+        ctx.ellipse(-4.5 + eyeShift, -4, 2.3, 4.2, -0.15, 0, Math.PI * 2);
+        ctx.ellipse(4.5 + eyeShift, -4, 2.3, 4.2, 0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      /*********************************************************************
+       * 9. BANCO DE DESCANSO, AMULETOS, TIENDAS Y MAPA INTERACTIVO
+       *********************************************************************/
+      function openBench(bench) {
+        activeBench = bench;
+        player.spawnX = bench.x - player.w / 2;
+        player.spawnY = bench.y - player.h;
+        applyStats(true);
+        Sound.bench();
+        spawnParticles(bench.x, bench.y - 18, '#fde047', 16, 150);
+        gameState = 'bench';
+        document.getElementById('benchTitle').textContent = bench.name.toUpperCase();
+        renderCharmsUI();
+        ui.benchScreen.classList.remove('hidden');
+        ui.benchScreen.classList.add('flex');
+      }
+
+      function closeBench() {
+        ui.benchScreen.classList.add('hidden');
+        ui.benchScreen.classList.remove('flex');
+        gameState = 'playing';
+      }
+
+      function renderCharmsUI() {
+        const used = usedNotches();
+        document.getElementById('notchCountText').textContent = `${used} / ${maxNotches}`;
+        const bar = document.getElementById('notchesBar');
+        let dots = '';
+        for (let i = 0; i < Math.max(maxNotches, used); i++) {
+          const cls = i >= maxNotches ? 'over' : (i < used ? 'filled' : '');
+          dots += `<span class="notch-dot ${cls}"></span>`;
+        }
+        bar.innerHTML = dots;
+
+        const grid = document.getElementById('charmsGrid');
+        grid.innerHTML = CHARMS.map((c) => {
+          const eq = equippedCharms.has(c.id);
+          const canEquip = eq || (used + c.cost <= maxNotches);
+          return `
+            <button data-charm="${c.id}" class="text-left p-3 rounded-2xl border transition flex items-start justify-between gap-2.5 ${
+              eq
+                ? 'bg-sky-950/65 border-sky-300/70 shadow-[0_0_16px_rgba(125,211,252,0.2)]'
+                : canEquip
+                  ? 'bg-slate-900/75 border-slate-700/70 hover:border-slate-400/60'
+                  : 'bg-slate-950/50 border-slate-800/60 opacity-55 cursor-not-allowed'
+            }">
+              <div class="flex items-start gap-2.5">
+                <span class="text-xl mt-0.5">${c.icon}</span>
+                <div>
+                  <div class="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                    <span>${c.name}</span>
+                    ${eq ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-sky-400/20 text-sky-200 uppercase">Equipado</span>' : ''}
+                  </div>
+                  <p class="text-[11px] text-slate-300/90 mt-0.5 leading-snug">${c.desc}</p>
+                </div>
+              </div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600/60 text-sky-200 shrink-0">${c.cost} M</span>
+            </button>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-charm]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-charm');
+            if (equippedCharms.has(id)) {
+              equippedCharms.delete(id);
+              Sound.geo();
+            } else {
+              const item = CHARMS.find(x => x.id === id);
+              if (item && usedNotches() + item.cost <= maxNotches) {
+                equippedCharms.add(id);
+                Sound.bench();
+              } else {
+                Sound.hurt();
+              }
+            }
+            applyStats(false);
+            renderCharmsUI();
+          });
+        });
+      }
+
+      function openShop(vendor) {
+        activeVendor = vendor;
+        gameState = 'shop';
+        document.getElementById('vendorIcon').textContent = vendor.icon;
+        document.getElementById('vendorName').textContent = `${vendor.name.toUpperCase()} • ${vendor.title}`;
+        document.getElementById('vendorQuote').textContent = vendor.quote;
+        const msg = document.getElementById('shopMsg');
+        msg.classList.add('hidden');
+        renderShopUI();
+        ui.shopScreen.classList.remove('hidden');
+        ui.shopScreen.classList.add('flex');
+      }
+
+      function closeShop() {
+        ui.shopScreen.classList.add('hidden');
+        ui.shopScreen.classList.remove('flex');
+        activeVendor = null;
+        gameState = 'playing';
+      }
+
+      function renderShopUI() {
+        if (!activeVendor) return;
+        document.getElementById('shopGeo').textContent = geoCount;
+        const grid = document.getElementById('shopGrid');
+        grid.innerHTML = activeVendor.items.map((it) => {
+          const sold = it.once && purchased.has(it.id);
+          const affordable = !sold && geoCount >= it.cost;
+          return `
+            <button data-buy="${it.id}" class="text-left p-3.5 rounded-2xl border transition flex items-start justify-between gap-3 ${
+              sold
+                ? 'bg-slate-900/40 border-slate-800 opacity-50 cursor-default'
+                : affordable
+                  ? 'bg-slate-900/85 border-emerald-400/40 hover:border-emerald-300'
+                  : 'bg-slate-950/60 border-slate-800 opacity-65'
+            }">
+              <div class="flex items-start gap-2.5">
+                <span class="text-xl mt-0.5">${it.icon}</span>
+                <div>
+                  <div class="text-xs font-bold text-slate-100">${it.name}</div>
+                  <p class="text-[11px] text-slate-300/90 mt-0.5 leading-snug">${it.desc}</p>
+                </div>
+              </div>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                sold ? 'bg-slate-800 text-slate-400' : 'bg-emerald-950/80 border border-emerald-400/40 text-emerald-200'
+              }">${sold ? 'Agotado' : `◆ ${it.cost}`}</span>
+            </button>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-buy]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-buy');
+            const it = activeVendor.items.find(x => x.id === id);
+            const msg = document.getElementById('shopMsg');
+            if (!it || (it.once && purchased.has(it.id))) return;
+            if (geoCount < it.cost) {
+              Sound.hurt();
+              msg.textContent = 'No tienes suficiente Geo.';
+              msg.classList.remove('hidden');
+              return;
+            }
+            geoCount -= it.cost;
+            if (it.once) purchased.add(it.id);
+            if (it.type === 'map') {
+              mapRevealed = true;
+              ZONES.forEach(z => discovered.add(z.id));
+            }
+            if (it.type === 'simple_key') simpleKeys += 1;
+            if (it.type === 'love_key') loveKeys += 1;
+            if (it.type === 'mask') { player.bonusMasks += 1; applyStats(true); }
+            if (it.type === 'mask2') { player.bonusMasks += 2; applyStats(true); }
+            if (it.type === 'vessel') { player.bonusSoul += 33; player.soul = player.maxSoul + 33; applyStats(false); }
+            if (it.type === 'vessel2') { player.bonusSoul += 50; player.soul = player.maxSoul + 50; applyStats(false); }
+            if (it.type === 'notch') maxNotches += 1;
+            if (it.type === 'notch2') maxNotches += 2;
+            if (it.type === 'nail') player.nailBonus += 1;
+            if (it.type === 'nail2') player.nailBonus += 2;
+
+            Sound.bench();
+            updateHUD();
+            msg.textContent = `Has adquirido: ${it.name}.`;
+            msg.classList.remove('hidden');
+            renderShopUI();
+          });
+        });
+      }
+
+      // Mapa interactivo con zoom y arrastre
+      let mapZoom = 1;
+      let mapPanX = 0;
+      let mapPanY = 0;
+      let mapDragging = false;
+      let mapDragStart = { x: 0, y: 0 };
+
+      function openMap() {
+        gameState = 'map';
+        ui.mapScreen.classList.remove('hidden');
+        ui.mapScreen.classList.add('flex');
+        resizeCanvas();
+        mapZoom = 1;
+        mapPanX = 0;
+        mapPanY = 0;
+        drawMap();
+      }
+
+      function closeMap() {
+        ui.mapScreen.classList.add('hidden');
+        ui.mapScreen.classList.remove('flex');
+        gameState = 'playing';
+      }
+
+      function drawMap() {
+        const w = mapCanvas.width = mapCanvas.clientWidth || 800;
+        const h = mapCanvas.height = mapCanvas.clientHeight || 460;
+        mapCtx.clearRect(0, 0, w, h);
+        mapCtx.fillStyle = '#050912';
+        mapCtx.fillRect(0, 0, w, h);
+
+        const baseScale = Math.min((w - 60) / WORLD_W, (h - 50) / WORLD_H);
+        const scale = baseScale * mapZoom;
+        const ox = (w - WORLD_W * scale) * 0.5 + mapPanX;
+        const oy = (h - WORLD_H * scale) * 0.5 + mapPanY;
+
+        mapCtx.save();
+        mapCtx.translate(ox, oy);
+        mapCtx.scale(scale, scale);
+
+        // Dibujo de cada cuarto / parte del reino con divisiones claras y conectores
+        for (const rm of ROOMS) {
+          const rz = ZONES.find(item => item.id === rm.region) || ZONES[0];
+          const isKnown = mapRevealed || discovered.has(rm.region);
+          mapCtx.fillStyle = isKnown ? 'rgba(22, 34, 52, 0.72)' : 'rgba(15, 23, 42, 0.25)';
+          mapCtx.strokeStyle = isKnown ? rz.accent : 'rgba(100, 116, 139, 0.22)';
+          mapCtx.lineWidth = 12;
+          mapCtx.beginPath();
+          mapCtx.roundRect(rm.x, rm.y, rm.w, rm.h, 22);
+          mapCtx.fill();
+          mapCtx.stroke();
+
+          if (isKnown) {
+            mapCtx.fillStyle = rz.accent;
+            mapCtx.font = 'bold 28px Cinzel, serif';
+            mapCtx.textAlign = 'center';
+            mapCtx.fillText(rm.name.toUpperCase(), rm.x + rm.w * 0.5, rm.y + 42);
+          }
+        }
+
+        // Emblema de máscara con cuernos en el Salón Central del Cruce
+        if (mapRevealed || discovered.has('crossroads')) {
+          const mx = 1520;
+          const my = 650;
+          mapCtx.save();
+          mapCtx.strokeStyle = '#bae6fd';
+          mapCtx.lineWidth = 8;
+          mapCtx.beginPath();
+          mapCtx.ellipse(mx, my + 6, 36, 40, 0, 0, Math.PI * 2);
+          mapCtx.stroke();
+
+          mapCtx.beginPath();
+          mapCtx.moveTo(mx - 18, my - 28);
+          mapCtx.quadraticCurveTo(mx - 40, my - 72, mx - 15, my - 82);
+          mapCtx.moveTo(mx + 18, my - 28);
+          mapCtx.quadraticCurveTo(mx + 40, my - 72, mx + 15, my - 82);
+          mapCtx.stroke();
+
+          mapCtx.fillStyle = '#bae6fd';
+          mapCtx.beginPath();
+          mapCtx.ellipse(mx - 12, my + 4, 5.5, 10, -0.15, 0, Math.PI * 2);
+          mapCtx.ellipse(mx + 12, my + 4, 5.5, 10, 0.15, 0, Math.PI * 2);
+          mapCtx.fill();
+          mapCtx.restore();
+        }
+
+        for (const p of platforms) {
+          if (p.x < 0 || p.x > WORLD_W) continue;
+          const pz = ZONES.find(item => item.id === p.zone);
+          if (!pz || (!mapRevealed && !discovered.has(pz.id))) continue;
+          mapCtx.fillStyle = pz.edge;
+          mapCtx.fillRect(p.x, p.y, p.w, p.h);
+        }
+
+        // Entradas y puertas en el mapa
+        for (const pt of portals) {
+          const pz = getZoneAt(pt.x, pt.y);
+          if (!mapRevealed && !discovered.has(pz.id)) continue;
+          mapCtx.fillStyle = (pt.lock && !pt.unlocked) ? '#f59e0b' : '#38bdf8';
+          mapCtx.beginPath();
+          mapCtx.arc(pt.x + pt.w / 2, pt.y + pt.h / 2, 26, 0, Math.PI * 2);
+          mapCtx.fill();
+        }
+
+        // Llaves no recogidas en el mapa
+        for (const k of pickupKeys) {
+          if (k.collected) continue;
+          const kz = getZoneAt(k.x, k.y);
+          if (!mapRevealed && !discovered.has(kz.id)) continue;
+          mapCtx.fillStyle = k.kind === 'love' ? '#fb7185' : '#fde047';
+          mapCtx.beginPath();
+          mapCtx.arc(k.x, k.y, 24, 0, Math.PI * 2);
+          mapCtx.fill();
+        }
+
+        for (const b of benches) {
+          if (!mapRevealed && !discovered.has(b.zone)) continue;
+          mapCtx.fillStyle = '#fde047';
+          mapCtx.beginPath();
+          mapCtx.arc(b.x, b.y - 10, 28, 0, Math.PI * 2);
+          mapCtx.fill();
+        }
+
+        for (const v of VENDORS) {
+          const vz = getZoneAt(v.x, v.y);
+          if (!mapRevealed && !discovered.has(vz.id)) continue;
+          mapCtx.fillStyle = '#34d399';
+          mapCtx.beginPath();
+          mapCtx.arc(v.x, v.y - 15, 30, 0, Math.PI * 2);
+          mapCtx.fill();
+        }
+
+        if (hasCharm('compass')) {
+          const px = player.x + player.w / 2;
+          const py = player.y + player.h / 2;
+          mapCtx.fillStyle = '#38bdf8';
+          mapCtx.beginPath();
+          mapCtx.arc(px, py, 56, 0, Math.PI * 2);
+          mapCtx.fill();
+          mapCtx.fillStyle = '#ffffff';
+          mapCtx.beginPath();
+          mapCtx.arc(px, py, 32, 0, Math.PI * 2);
+          mapCtx.fill();
+        }
+
+        mapCtx.restore();
+      }
+
+      mapCanvas.addEventListener('mousedown', (e) => {
+        mapDragging = true;
+        mapDragStart = { x: e.clientX - mapPanX, y: e.clientY - mapPanY };
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!mapDragging || gameState !== 'map') return;
+        mapPanX = e.clientX - mapDragStart.x;
+        mapPanY = e.clientY - mapDragStart.y;
+        drawMap();
+      });
+      window.addEventListener('mouseup', () => { mapDragging = false; });
+      mapCanvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        mapZoom = Math.max(0.7, Math.min(3.2, mapZoom + (e.deltaY < 0 ? 0.2 : -0.2)));
+        drawMap();
+      }, { passive: false });
+
+      document.getElementById('zoomInBtn').addEventListener('click', () => {
+        mapZoom = Math.min(3.2, mapZoom + 0.25);
+        drawMap();
+      });
+      document.getElementById('zoomOutBtn').addEventListener('click', () => {
+        mapZoom = Math.max(0.7, mapZoom - 0.25);
+        drawMap();
+      });
+      document.getElementById('zoomResetBtn').addEventListener('click', () => {
+        mapZoom = 1;
+        mapPanX = 0;
+        mapPanY = 0;
+        drawMap();
+      });
+
+      function openPause() {
+        gameState = 'paused';
+        ui.pauseScreen.classList.remove('hidden');
+        ui.pauseScreen.classList.add('flex');
+      }
+      function closePause() {
+        ui.pauseScreen.classList.add('hidden');
+        ui.pauseScreen.classList.remove('flex');
+        gameState = 'playing';
+      }
+
+      document.getElementById('playBtn').addEventListener('click', startGame);
+      document.getElementById('closeBenchBtn').addEventListener('click', closeBench);
+      document.getElementById('closeShopBtn').addEventListener('click', closeShop);
+      document.getElementById('mapBtn').addEventListener('click', openMap);
+      document.getElementById('closeMapBtn').addEventListener('click', closeMap);
+      document.getElementById('pauseBtn').addEventListener('click', () => {
+        if (gameState === 'playing') openPause();
+        else if (gameState === 'paused') closePause();
+      });
+      document.getElementById('resumeBtn').addEventListener('click', closePause);
+      document.getElementById('restartBtn').addEventListener('click', restartGame);
+      document.getElementById('muteBtn').addEventListener('click', () => {
+        Sound.muted = !Sound.muted;
+        document.getElementById('muteBtn').textContent = Sound.muted ? '🔇' : '🔊';
+      });
+
+      /*********************************************************************
+       * 10. BUCLE PRINCIPAL DE ANIMACIÓN
+       *********************************************************************/
+      function loop(now) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+        lastTime = now;
+        update(dt);
+        draw();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // Inicializa el mundo de fondo desde el primer instante para que se vea detrás del menú
+      initWorld();
+      resetPlayer();
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

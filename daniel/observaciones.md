@@ -1,0 +1,1 @@
+el juego es muy bueno pero no me permite vender algunos materiales como pueden ser la hierba.
