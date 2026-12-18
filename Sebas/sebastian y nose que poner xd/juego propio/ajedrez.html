@@ -1,0 +1,1944 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ajedrez Táctico 4x8 — Generales y Escudos</title>
+  <style>
+    :root {
+      --bg: #121417;
+      --surface: #1b1f24;
+      --surface-2: #242930;
+      --border: #343b46;
+      --text: #f3f5f8;
+      --muted: #a8b0bc;
+      --gold: #d9a441;
+      --sq-light: #ebdec6;
+      --sq-dark: #7a5c43;
+      --move: rgba(46, 160, 115, 0.42);
+      --cap: rgba(208, 66, 66, 0.52);
+      --danger: #c94a4a;
+      --shield: #3b82f6;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* Pantalla inicial obligatoria */
+    .start-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at top, #232933, #0f1115 72%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-y: auto;
+    }
+
+    .start-screen.hidden { display: none; }
+
+    .start-card {
+      width: 100%;
+      max-width: 1060px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .start-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+
+    .start-header h1 { margin: 0; font-size: 1.5rem; }
+    .start-header p { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+    .gen-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+    }
+
+    .gen-option {
+      background: var(--surface-2);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+
+    .gen-option:hover { border-color: #6b7688; }
+    .gen-option.active {
+      border-color: var(--gold);
+      background: #2b271e;
+    }
+
+    .gen-option-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gen-option h3 { margin: 0; font-size: 0.98rem; }
+    .gen-option p { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.38; }
+
+    .start-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Barra superior */
+    .topbar {
+      max-width: 1380px;
+      margin: 14px auto;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .topbar-left h2 { margin: 0; font-size: 1.15rem; }
+    .topbar-left span { color: var(--muted); font-size: 0.82rem; }
+
+    .topbar-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .pill.w { border-color: #d1d5db; }
+    .pill.b { border-color: #60a5fa; color: #bfdbfe; }
+
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.14s ease;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--gold);
+      background: #2e3540;
+    }
+
+    button:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    button.gold {
+      background: var(--gold);
+      color: #141414;
+      border-color: #f3cf7a;
+    }
+
+    button.shield {
+      background: #1d4ed8;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+
+    button.danger {
+      background: #3a1d22;
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    .app-grid {
+      max-width: 1380px;
+      margin: 0 auto 24px;
+      padding: 0 14px;
+      display: grid;
+      grid-template-columns: 335px minmax(300px, 390px) 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1120px) {
+      .app-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card h3 { margin: 0; font-size: 0.96rem; }
+
+    .throne-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.83rem;
+    }
+
+    .board-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .board-meta {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: 24px repeat(4, 76px);
+      grid-template-rows: repeat(8, 64px) 24px;
+      gap: 2px;
+      background: #2b2119;
+      padding: 6px;
+      border-radius: 10px;
+      border: 2px solid #594433;
+      user-select: none;
+    }
+
+    .coord {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #d6c5b3;
+    }
+
+    .sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border-radius: 4px;
+      border: 2px solid transparent;
+    }
+
+    .sq.light { background: var(--sq-light); color: #1b1b1b; }
+    .sq.dark { background: var(--sq-dark); color: #fff; }
+    .sq.selected { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); }
+    .sq.hl-move { box-shadow: inset 0 0 0 999px var(--move); }
+    .sq.hl-cap { box-shadow: inset 0 0 0 999px var(--cap); }
+
+    .sq-label {
+      position: absolute;
+      top: 2px;
+      left: 4px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .piece-svg {
+      width: 52px;
+      height: 52px;
+      pointer-events: none;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+    }
+
+    .gen-portrait {
+      width: 46px;
+      height: 46px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      background: #14171c;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px;
+    }
+
+    .gen-portrait svg {
+      width: 38px;
+      height: 38px;
+    }
+
+    .tag-shield {
+      position: absolute;
+      bottom: 2px;
+      right: 3px;
+      background: #0f172a;
+      color: #93c5fd;
+      border: 1px solid #60a5fa;
+      border-radius: 4px;
+      padding: 0 4px;
+      font-size: 0.63rem;
+      font-weight: 800;
+    }
+
+    .tag-stun {
+      position: absolute;
+      bottom: 2px;
+      left: 3px;
+      background: #1e3a8a;
+      color: #e0f2fe;
+      border: 1px solid #38bdf8;
+      border-radius: 4px;
+      padding: 0 4px;
+      font-size: 0.62rem;
+      font-weight: 800;
+    }
+
+    .tag-block {
+      position: absolute;
+      top: 2px;
+      right: 3px;
+      background: #7f1d1d;
+      color: #fecaca;
+      border: 1px solid #f87171;
+      border-radius: 4px;
+      padding: 0 3px;
+      font-size: 0.58rem;
+      font-weight: 800;
+    }
+
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .shop-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.8rem;
+    }
+
+    .shop-card.queen-card {
+      grid-column: span 2;
+      border-color: #8b5cf6;
+      background: #231f2e;
+    }
+
+    .req-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 2px 0;
+    }
+
+    .req-badge {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #181a20;
+      border: 1px solid #3f4654;
+    }
+
+    .req-badge.met {
+      border-color: #22c55e;
+      color: #86efac;
+    }
+
+    .req-badge.miss {
+      border-color: #ef4444;
+      color: #fca5a5;
+    }
+
+    .revive-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .skills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .gen-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .gen-box p { margin: 0; font-size: 0.79rem; color: var(--muted); line-height: 1.38; }
+
+    .random-picker-box {
+      background: #1a2433;
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .log {
+      max-height: 230px;
+      overflow-y: auto;
+      background: #101317;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.78rem;
+    }
+
+    .log-item {
+      padding: 3px 6px;
+      border-left: 2px solid var(--gold);
+      color: #e5e7eb;
+    }
+
+    .end-banner {
+      max-width: 1380px;
+      margin: 0 auto 14px;
+      padding: 12px 16px;
+      background: #282319;
+      border: 1px solid var(--gold);
+      border-radius: 10px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-weight: 700;
+    }
+
+    .end-banner.show { display: flex; }
+
+    .small-note { font-size: 0.75rem; color: var(--muted); line-height: 1.35; }
+  </style>
+</head>
+<body>
+  <!-- PANTALLA INICIAL OBLIGATORIA PARA ELEGIR GENERAL -->
+  <section class="start-screen" id="startScreen">
+    <div class="start-card">
+      <div class="start-header">
+        <div>
+          <h1>Ajedrez Táctico 4×8 — Selección de General</h1>
+          <p>Tablero 4×8 (a8–d1) · Reyes en tronos exteriores · Peones Blancos en a1–d1 y Peones Negros en a8–d8</p>
+        </div>
+        <span class="pill">Escudos: 1 golpe c/u · Máx. 4/unidad · Máx. 3 unidades</span>
+      </div>
+
+      <div class="gen-picker-grid" id="startGenGrid"></div>
+
+      <div class="start-footer">
+        <div class="small-note" id="startSelectedSummary">
+          General elegido: <strong>Peonizh</strong>
+        </div>
+        <button class="gold" onclick="confirmStartGame()">Comenzar Partida</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CABECERA -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <h2>Ajedrez Táctico 4×8 — Generales y Escudos</h2>
+      <span>Peones iniciales en a1–d1 (Blancas) y a8–d8 (Negras) · Reyes fuera del tablero</span>
+    </div>
+    <div class="topbar-stats">
+      <span class="pill w" id="turnPill">Turno: Blancas</span>
+      <span class="pill" id="ptsW">Pts W: 0</span>
+      <span class="pill" id="ptsB">Pts B: 0</span>
+      <span class="pill" id="pawnsW">Peones rivales (W): 0</span>
+      <span class="pill" id="pawnsB">Peones rivales (B): 0</span>
+      <button onclick="openStartScreen()">Elegir General</button>
+      <button onclick="offerDraw()">Tablas</button>
+      <button class="danger" onclick="resignGame()">Rendirse</button>
+      <button class="gold" onclick="resetGame()">Reiniciar</button>
+    </div>
+  </header>
+
+  <div class="end-banner" id="endBanner">
+    <span id="endBannerText">Fin de partida</span>
+    <button class="gold" onclick="resetGame()">Nueva Partida</button>
+  </div>
+
+  <!-- CUERPO -->
+  <main class="app-grid">
+    <!-- IZQUIERDA: ESCUDOS, TRONOS, TIENDA, REVIVIR -->
+    <section class="card">
+      <h3>Escudos Defensivos</h3>
+      <div class="throne-row">
+        <span>Unidades protegidas (W):</span>
+        <strong id="shieldCountLabel" style="color:#60a5fa;">0 / 3</strong>
+      </div>
+      <div class="throne-row" id="shieldBanRow" style="display:none;border-color:#ef4444;">
+        <span style="color:#fca5a5;">🚫 Uso de escudos bloqueado:</span>
+        <strong id="shieldBanTurns" style="color:#fca5a5;">0t</strong>
+      </div>
+      <p class="small-note">
+        Selecciona una pieza o peón aliado y coloca un escudo (consume 1 turno). Cada escudo aguanta 1 golpe; máx. 4 por unidad y 3 unidades protegidas.
+      </p>
+      <button class="shield" id="shieldBtn" onclick="placeShield()">🛡 Colocar +1 Escudo</button>
+
+      <h3>Tronos Exteriores</h3>
+      <div class="throne-row">
+        <span>♔ Rey Blanco: <strong id="kingW">Vivo</strong></span>
+        <span class="small-note" id="ex09Req">EX-09: Rey obligatorio</span>
+      </div>
+      <div class="throne-row">
+        <span>♚ Rey Negro: <strong id="kingB">Vivo</strong></span>
+        <span class="small-note">Meta: Fila 8 / Fila 1</span>
+      </div>
+
+      <h3>Tienda e Invocación de Dama</h3>
+      <div class="shop-grid" id="shopGrid"></div>
+
+      <h3>Ascenso a General (Pieza Seleccionada)</h3>
+      <div class="gen-box" id="promotionBox"></div>
+
+      <h3>Revivir Peón (1 Turno)</h3>
+      <div class="revive-grid" id="reviveGrid"></div>
+    </section>
+
+    <!-- CENTRO: TABLERO -->
+    <section class="card board-wrap">
+      <div class="board-meta">
+        <span>Fila 8 = Extremo Superior</span>
+        <span id="abilityStatus" style="color:#86efac;font-weight:700;"></span>
+      </div>
+      <div class="board" id="board"></div>
+      <div class="board-meta">
+        <span>Fila 1 = Extremo Inferior</span>
+        <button id="cancelAbilityBtn" style="display:none;" onclick="cancelAbility()">Cancelar</button>
+      </div>
+    </section>
+
+    <!-- DERECHA: GENERAL, HABILIDADES, REGISTRO -->
+    <section class="card">
+      <h3>General Activo</h3>
+      <div class="gen-box" id="activeGenBox"></div>
+
+      <h3>Acciones y Habilidades</h3>
+      <div class="skills" id="skillsBar"></div>
+      <div id="randomPickerContainer"></div>
+
+      <h3>Registro de Batalla</h3>
+      <div class="log" id="logBox"></div>
+    </section>
+  </main>
+
+  <script>
+    const COLS = ['a', 'b', 'c', 'd'];
+    const ROWS = 8; // r=0 -> fila 8, r=7 -> fila 1
+    const MAX_SHIELDS_UNIT = 4;
+    const MAX_SHIELDED_UNITS = 3;
+
+    const PIECE_VALUES = {
+      pawn: 1,
+      knight: 3,
+      bishop: 3,
+      rook: 5,
+      queen: 9,
+      general: 5
+    };
+
+    const GENERALS = {
+      peonizh: {
+        id: 'peonizh',
+        name: 'Peonizh',
+        role: 'General Peón',
+        color: '#f59e0b',
+        initialShields: 1,
+        delay: 0,
+        desc: 'Retrocede 1 casilla, láser de 3 casillas, explosivo en cualquier casilla, bloquea cualquier ataque (1 turno) y Captura valiosa (30% -> +1 punto extra).'
+      },
+      horllo: {
+        id: 'horllo',
+        name: 'Horllo',
+        role: 'General Caballo',
+        color: '#38bdf8',
+        initialShields: 3,
+        delay: 0,
+        desc: 'Explosivo en cualquier casilla, escudo triple (3 escudos iniciales) y Embestida / Rompescudos (si no hay pieza delante queda en enfriamiento 2 turnos; si tiene <2 escudos rompe escudo y elimina; si tiene >=2 rompe 2 escudos y bloquea escudos al rival).'
+      },
+      mortefos: {
+        id: 'mortefos',
+        name: 'Mortefos',
+        role: 'General Alfil',
+        color: '#c084fc',
+        initialShields: 1,
+        delay: 2,
+        desc: 'Mueve en cualquier dirección, armada lenta (2 turnos), explosivo, Posición defensiva (rayo 1 turno heredable) y Embestida.'
+      },
+      vigilante: {
+        id: 'vigilante',
+        name: 'El Vigilante',
+        role: 'General Torre',
+        color: '#fb7185',
+        initialShields: 2,
+        delay: 0,
+        desc: 'Láser diagonal de 3 casillas, escudo doble (2 escudos iniciales), Embestida / Rompescudos y Último sacrificio.'
+      },
+      ex09: {
+        id: 'ex09',
+        name: 'El Titán Mutante (EX-09)',
+        role: 'Maldición de Reino Aliado',
+        color: '#34d399',
+        initialShields: 3,
+        delay: 0,
+        desc: 'Mutado por maldición de otro reino aliado (requiere Rey vivo sí o sí para crearse). Tiene una Torre trasera que ayuda a tirar bombas, golpe 2×1, láser de 4 casillas, Embestida, se mueve como Rey, escudo triple (3×, versión mejorada del Vigilante), Captura valiosa 50% y Elección random.'
+      }
+    };
+
+    let draftGeneralId = 'peonizh';
+    let state = null;
+    let pendingAbility = null;
+
+    function createState(genId) {
+      const board = Array.from({ length: ROWS }, () => Array(4).fill(null));
+
+      // Peones Blancos al final inferior (fila 1 -> r=7: a1..d1)
+      for (let c = 0; c < 4; c++) {
+        board[7][c] = {
+          id: `wp_${c}`,
+          side: 'w',
+          type: 'pawn',
+          val: 1,
+          shields: 0,
+          shieldBlocked: 0,
+          stunned: 0
+        };
+      }
+
+      // Peones Negros al final superior (fila 8 -> r=0: a8..d8)
+      for (let c = 0; c < 4; c++) {
+        board[0][c] = {
+          id: `bp_${c}`,
+          side: 'b',
+          type: 'pawn',
+          val: 1,
+          shields: 0,
+          shieldBlocked: 0,
+          stunned: 0
+        };
+      }
+
+      const gen = GENERALS[genId] || GENERALS.peonizh;
+      return {
+        turn: 'w',
+        gameOver: false,
+        resultText: '',
+        board,
+        points: { w: 0, b: 0 },
+        enemyPawns: { w: 0, b: 0 },
+        kingAlive: { w: true, b: true },
+        deadPawnCols: { w: [], b: [] },
+        genId: gen.id,
+        genDeployed: false,
+        genDelay: gen.delay,
+        rearBombTowerAvailable: gen.id === 'ex09',
+        embestidaCd: { w: 0, b: 0 },
+        shieldBanTurns: { w: 0, b: 0 },
+        randomFreePickReady: false,
+        blockAttack: { w: false, b: false },
+        selected: null,
+        logs: []
+      };
+    }
+
+    function log(msg) {
+      state.logs.unshift(`[${state.turn === 'w' ? 'W' : 'B'}] ${msg}`);
+      if (state.logs.length > 90) state.logs.pop();
+      renderLogs();
+    }
+
+    function coordName(r, c) {
+      return `${COLS[c]}${ROWS - r}`;
+    }
+
+    function inBounds(r, c) {
+      return r >= 0 && r < ROWS && c >= 0 && c < 4;
+    }
+
+    function countAlliedType(side, type) {
+      const list = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < 4; c++) {
+          const p = state.board[r][c];
+          if (p && p.side === side && p.type === type) {
+            list.push({ r, c, p });
+          }
+        }
+      }
+      return list;
+    }
+
+    function getTotalShields(side) {
+      let total = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < 4; c++) {
+          const p = state.board[r][c];
+          if (p && p.side === side) total += p.shields;
+        }
+      }
+      return total;
+    }
+
+    function countShielded(side) {
+      let n = 0;
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < 4; c++) {
+          const p = state.board[r][c];
+          if (p && p.side === side && p.shields > 0) n++;
+        }
+      }
+      return n;
+    }
+
+    function canShield(side, piece) {
+      if (state.shieldBanTurns[side] > 0) {
+        return { ok: false, msg: `Escudos bloqueados (${state.shieldBanTurns[side]}t)` };
+      }
+      if (!piece || piece.side !== side) return { ok: false, msg: 'Selecciona pieza aliada' };
+      if (piece.shieldBlocked > 0) return { ok: false, msg: `Escudo bloqueado (${piece.shieldBlocked}t)` };
+      if (piece.shields >= MAX_SHIELDS_UNIT) return { ok: false, msg: 'Máx. 4 escudos' };
+      if (piece.shields === 0 && countShielded(side) >= MAX_SHIELDED_UNITS) {
+        return { ok: false, msg: 'Máx. 3 unidades protegidas' };
+      }
+      return { ok: true, msg: '' };
+    }
+
+    function placeShield() {
+      if (state.gameOver || state.turn !== 'w' || !state.selected) return;
+      const { r, c } = state.selected;
+      const piece = state.board[r][c];
+      const check = canShield('w', piece);
+      if (!check.ok) {
+        log(check.msg);
+        return;
+      }
+      piece.shields += 1;
+      log(`🛡 Escudo colocado en ${piece.type} (${coordName(r, c)}) -> ${piece.shields}/4.`);
+      endTurn();
+    }
+
+    // Requisitos exactos de ascenso a General según la pieza seleccionada:
+    // 1.- Peón (Peonizh): 1 escudo, 1 caballo, 1 alfil
+    // 2.- Caballo (Horllo): 1 torre (en la cabeza), 1 alfil, 1 escudo
+    // 3.- Torre (El Vigilante): 2 escudos, 1 alfil
+    // 4.- Dama: Rey vivo, 3 escudos, 1 caballo, 1 alfil, 1 peón, 1 torre
+    // 5.- Alfil (Mortefos): 3 escudos
+    function getPromotionRequirements(side, piece, pos) {
+      if (!piece || piece.side !== side) return null;
+
+      const shieldsTotal = getTotalShields(side);
+      const pawns = countAlliedType(side, 'pawn').filter(x => !(x.r === pos.r && x.c === pos.c));
+      const knights = countAlliedType(side, 'knight').filter(x => !(x.r === pos.r && x.c === pos.c));
+      const bishops = countAlliedType(side, 'bishop').filter(x => !(x.r === pos.r && x.c === pos.c));
+      const rooks = countAlliedType(side, 'rook').filter(x => !(x.r === pos.r && x.c === pos.c));
+
+      if (piece.type === 'pawn') {
+        const reqs = [
+          { label: '1 Escudo', ok: shieldsTotal >= 1, kind: 'shield', count: 1 },
+          { label: '1 Caballo', ok: knights.length >= 1, kind: 'knight', count: 1 },
+          { label: '1 Alfil', ok: bishops.length >= 1, kind: 'bishop', count: 1 }
+        ];
+        return {
+          title: '1.- Peón → Peonizh',
+          genId: 'peonizh',
+          crownTowerHead: false,
+          reqs,
+          allMet: reqs.every(r => r.ok),
+          consume: { shields: 1, knight: 1, bishop: 1 }
+        };
+      }
+
+      if (piece.type === 'knight') {
+        const reqs = [
+          { label: '1 Torre (cabeza)', ok: rooks.length >= 1, kind: 'rook', count: 1 },
+          { label: '1 Alfil', ok: bishops.length >= 1, kind: 'bishop', count: 1 },
+          { label: '1 Escudo', ok: shieldsTotal >= 1, kind: 'shield', count: 1 }
+        ];
+        return {
+          title: '2.- Caballo → Horllo (Torre en cabeza)',
+          genId: 'horllo',
+          crownTowerHead: true,
+          reqs,
+          allMet: reqs.every(r => r.ok),
+          consume: { shields: 1, rook: 1, bishop: 1 }
+        };
+      }
+
+      if (piece.type === 'rook') {
+        const reqs = [
+          { label: '2 Escudos', ok: shieldsTotal >= 2, kind: 'shield', count: 2 },
+          { label: '1 Alfil', ok: bishops.length >= 1, kind: 'bishop', count: 1 }
+        ];
+        return {
+          title: '3.- Torre → El Vigilante',
+          genId: 'vigilante',
+          crownTowerHead: false,
+          reqs,
+          allMet: reqs.every(r => r.ok),
+          consume: { shields: 2, bishop: 1 }
+        };
+      }
+
+      if (piece.type === 'bishop') {
+        const reqs = [
+          { label: '3 Escudos', ok: shieldsTotal >= 3, kind: 'shield', count: 3 }
+        ];
+        return {
+          title: '5.- Alfil → Mortefos',
+          genId: 'mortefos',
+          crownTowerHead: false,
+          reqs,
+          allMet: reqs.every(r => r.ok),
+          consume: { shields: 3 }
+        };
+      }
+
+      return null;
+    }
+
+    function consumeAlliedShields(side, amount) {
+      let left = amount;
+      for (let r = 0; r < ROWS && left > 0; r++) {
+        for (let c = 0; c < 4 && left > 0; c++) {
+          const p = state.board[r][c];
+          if (p && p.side === side && p.shields > 0) {
+            const take = Math.min(p.shields, left);
+            p.shields -= take;
+            left -= take;
+          }
+        }
+      }
+    }
+
+    function consumeAlliedPieces(side, type, count, excludePos) {
+      let left = count;
+      for (let r = 0; r < ROWS && left > 0; r++) {
+        for (let c = 0; c < 4 && left > 0; c++) {
+          if (excludePos && r === excludePos.r && c === excludePos.c) continue;
+          const p = state.board[r][c];
+          if (p && p.side === side && p.type === type) {
+            state.board[r][c] = null;
+            left--;
+          }
+        }
+      }
+    }
+
+    function promoteSelectedToGeneral() {
+      if (state.gameOver || state.turn !== 'w' || !state.selected) return;
+      const pos = state.selected;
+      const piece = state.board[pos.r][pos.c];
+      const promo = getPromotionRequirements('w', piece, pos);
+      if (!promo) {
+        log('La pieza seleccionada no tiene receta de ascenso a General.');
+        return;
+      }
+      if (!promo.allMet) {
+        log(`Faltan requisitos para ${promo.title}.`);
+        return;
+      }
+      if (promo.genId === 'mortefos' && state.genDelay > 0) {
+        log(`⏳ Armada lenta: Mortefos no puede ascender todavía (${state.genDelay} turno(s) restante(s)).`);
+        return;
+      }
+      if (state.genId === 'ex09' && !state.kingAlive.w) {
+        log('¡EX-09 exige que el Rey Blanco esté vivo sí o sí!');
+        return;
+      }
+
+      if (promo.consume.shields) consumeAlliedShields('w', promo.consume.shields);
+      if (promo.consume.knight) consumeAlliedPieces('w', 'knight', promo.consume.knight, pos);
+      if (promo.consume.bishop) consumeAlliedPieces('w', 'bishop', promo.consume.bishop, pos);
+      if (promo.consume.rook) consumeAlliedPieces('w', 'rook', promo.consume.rook, pos);
+
+      const targetGenId = state.genId === 'ex09' ? 'ex09' : promo.genId;
+      const baseShields = targetGenId === 'ex09' ? 3 : GENERALS[targetGenId].initialShields;
+      const bonusShields = state.shieldBanTurns.w === 0 && countShielded('w') < MAX_SHIELDED_UNITS
+        ? Math.min(MAX_SHIELDS_UNIT, baseShields)
+        : 0;
+
+      state.board[pos.r][pos.c] = {
+        id: `gen_prom_${targetGenId}_${Date.now()}`,
+        side: 'w',
+        type: 'general',
+        genId: targetGenId,
+        towerHead: promo.crownTowerHead,
+        val: PIECE_VALUES.general,
+        shields: bonusShields,
+        shieldBlocked: 0,
+        stunned: 0
+      };
+
+      state.genId = targetGenId;
+      state.genDeployed = true;
+      log(`⚔️ ¡Ascenso completado! ${promo.title} en ${coordName(pos.r, pos.c)} (escudos: ${bonusShields}/4).`);
+      endTurn();
+    }
+
+    // Requisitos exactos de 4.- Dama:
+    // Rey vivo + 3 escudos activos + 1 caballo + 1 alfil + 1 peón + 1 torre en tablero
+    function checkQueenRequirements(side) {
+      const hasKing = state.kingAlive[side];
+      const shieldsTotal = getTotalShields(side);
+      const knights = countAlliedType(side, 'knight');
+      const bishops = countAlliedType(side, 'bishop');
+      const pawns = countAlliedType(side, 'pawn');
+      const rooks = countAlliedType(side, 'rook');
+
+      return {
+        hasKing,
+        has3Shields: shieldsTotal >= 3,
+        shieldsTotal,
+        hasKnight: knights.length >= 1,
+        hasBishop: bishops.length >= 1,
+        hasPawn: pawns.length >= 1,
+        hasRook: rooks.length >= 1,
+        allMet: hasKing && shieldsTotal >= 3 && knights.length >= 1 && bishops.length >= 1 && pawns.length >= 1 && rooks.length >= 1,
+        knights,
+        bishops,
+        pawns,
+        rooks
+      };
+    }
+
+    function summonQueen() {
+      if (state.gameOver || state.turn !== 'w') return;
+      const req = checkQueenRequirements('w');
+      if (!req.allMet) {
+        log('Faltan requisitos para invocar la Dama: Rey vivo, 3 escudos, 1 caballo, 1 alfil, 1 peón y 1 torre.');
+        return;
+      }
+
+      let shieldsToConsume = 3;
+      for (let r = 0; r < ROWS && shieldsToConsume > 0; r++) {
+        for (let c = 0; c < 4 && shieldsToConsume > 0; c++) {
+          const p = state.board[r][c];
+          if (p && p.side === 'w' && p.shields > 0) {
+            const take = Math.min(p.shields, shieldsToConsume);
+            p.shields -= take;
+            shieldsToConsume -= take;
+          }
+        }
+      }
+
+      const k = req.knights[0];
+      const b = req.bishops[0];
+      const pw = req.pawns[0];
+      const rk = req.rooks[0];
+
+      state.board[k.r][k.c] = null;
+      state.board[b.r][b.c] = null;
+      state.board[pw.r][pw.c] = null;
+      state.board[rk.r][rk.c] = null;
+
+      let spawnPos = { r: rk.r, c: rk.c };
+      for (let c = 0; c < 4; c++) {
+        if (!state.board[7][c]) {
+          spawnPos = { r: 7, c };
+          break;
+        }
+      }
+
+      state.board[spawnPos.r][spawnPos.c] = {
+        id: `w_queen_${Date.now()}`,
+        side: 'w',
+        type: 'queen',
+        val: PIECE_VALUES.queen,
+        shields: 0,
+        shieldBlocked: 0,
+        stunned: 0
+      };
+
+      log(`👑 ¡Dama invocada en ${coordName(spawnPos.r, spawnPos.c)}! (Entregados: 3 escudos, 1 caballo, 1 alfil, 1 peón y 1 torre; el Rey permanece en su trono).`);
+      endTurn();
+    }
+
+    // Reglas exactas de Embestida/Rompescudos, Captura Valiosa (30% / 50%) y Posición Defensiva
+    function applyHit(attackerSide, r, c, isEmbestida = false, killerPiece = null) {
+      const target = state.board[r][c];
+      if (!target || target.side === attackerSide) return false;
+      const defenderSide = target.side;
+
+      if (target.shields > 0) {
+        if (isEmbestida) {
+          // Si tiene menos de 2 escudos (es decir, 1 escudo): rompe el escudo y elimina la pieza
+          if (target.shields < 2) {
+            target.shields = 0;
+            log(`💥 ¡Embestida / Rompescudos! Rompió el escudo (<2) y eliminó a ${target.type} en ${coordName(r, c)}.`);
+            // Continúa hacia la eliminación de la pieza más abajo
+          } else {
+            // Si tiene 2 o más escudos: solo le rompe 2 escudos y el rival no podrá usar escudo
+            target.shields -= 2;
+            target.shieldBlocked = 2;
+            state.shieldBanTurns[defenderSide] = 2;
+            log(`🛡💥 ¡Embestida / Rompescudos! Rompió 2 escudos en ${coordName(r, c)} (quedan ${target.shields}/4) y el rival no podrá usar escudos por 2 turnos.`);
+            return false;
+          }
+        } else {
+          target.shields -= 1;
+          log(`🛡 Escudo absorbió 1 golpe en ${target.type} (${coordName(r, c)}). Restan: ${target.shields}/4.`);
+          return false;
+        }
+      }
+
+      // Eliminación de la pieza
+      const wasStunned = target.stunned > 0;
+      state.board[r][c] = null;
+      state.points[attackerSide] += target.val || PIECE_VALUES[target.type] || 1;
+
+      if (target.type === 'pawn') {
+        state.enemyPawns[attackerSide] += 1;
+        state.deadPawnCols[defenderSide].push(c);
+      }
+      if (target.type === 'general' && defenderSide === 'w') {
+        state.genDeployed = false;
+      }
+
+      // Captura valiosa: 30% de probabilidad de dar +1 punto extra (50% en EX-09)
+      const bonusProb = (attackerSide === 'w' && state.genId === 'ex09' && state.genDeployed) ? 0.50 : 0.30;
+      if (Math.random() < bonusProb) {
+        state.points[attackerSide] += 1;
+        log(`⭐ ¡Captura valiosa (${Math.round(bonusProb * 100)}%)! +1 punto extra por pieza capturada para ${attackerSide === 'w' ? 'Blancas' : 'Negras'}.`);
+      }
+
+      // Posición defensiva: si una pieza mata a una pieza electrocutada, hereda la electrocución por 1 turno
+      if (wasStunned) {
+        if (killerPiece) {
+          killerPiece.stunned = 1;
+          log(`⚡ ¡Efecto heredado! La pieza que mató a la unidad electrocutada en ${coordName(r, c)} queda electrocutada por 1 turno.`);
+        } else {
+          for (let rr = 0; rr < ROWS; rr++) {
+            for (let cc = 0; cc < 4; cc++) {
+              const ally = state.board[rr][cc];
+              if (ally && ally.side === attackerSide) {
+                ally.stunned = 1;
+                log(`⚡ ¡Efecto heredado! La unidad en ${coordName(rr, cc)} hereda la electrocución por 1 turno.`);
+                return true;
+              }
+            }
+          }
+        }
+      }
+
+      return true;
+    }
+
+    function getMoves(r, c) {
+      const p = state.board[r][c];
+      if (!p || p.stunned > 0) return [];
+      const moves = [];
+      const side = p.side;
+      const fwd = side === 'w' ? -1 : 1;
+
+      if (p.type === 'pawn') {
+        const nr = r + fwd;
+        if (inBounds(nr, c) && !state.board[nr][c]) moves.push({ r: nr, c, cap: false });
+        for (const dc of [-1, 1]) {
+          const nc = c + dc;
+          if (inBounds(nr, nc) && state.board[nr][nc] && state.board[nr][nc].side !== side) {
+            moves.push({ r: nr, c: nc, cap: true });
+          }
+        }
+        return moves;
+      }
+
+      const stepDirs = (dirs, repeat) => {
+        for (const [dr, dc] of dirs) {
+          let nr = r + dr, nc = c + dc;
+          while (inBounds(nr, nc)) {
+            const t = state.board[nr][nc];
+            if (!t) moves.push({ r: nr, c: nc, cap: false });
+            else {
+              if (t.side !== side) moves.push({ r: nr, c: nc, cap: true });
+              break;
+            }
+            if (!repeat) break;
+            nr += dr; nc += dc;
+          }
+        }
+      };
+
+      if (p.type === 'knight') {
+        stepDirs([[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]], false);
+      } else if (p.type === 'bishop') {
+        stepDirs([[-1,-1],[-1,1],[1,-1],[1,1]], true);
+      } else if (p.type === 'rook') {
+        stepDirs([[-1,0],[1,0],[0,-1],[0,1]], true);
+      } else if (p.type === 'queen') {
+        stepDirs([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]], true);
+      } else if (p.type === 'general') {
+        if (p.genId === 'peonizh') {
+          const nr = r + fwd;
+          if (inBounds(nr, c) && !state.board[nr][c]) moves.push({ r: nr, c, cap: false });
+          for (const dc of [-1, 1]) {
+            const nc = c + dc;
+            if (inBounds(nr, nc) && state.board[nr][nc] && state.board[nr][nc].side !== side) {
+              moves.push({ r: nr, c: nc, cap: true });
+            }
+          }
+          const br = r - fwd;
+          if (inBounds(br, c) && !state.board[br][c]) moves.push({ r: br, c, cap: false });
+        } else {
+          // Mortefos, EX-09 y demás generales se mueven en cualquier dirección (1 casilla como Rey)
+          stepDirs([[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]], false);
+        }
+      }
+      return moves;
+    }
+
+    function checkGoalWin() {
+      for (let c = 0; c < 4; c++) {
+        const w = state.board[0][c];
+        if (w && w.side === 'w' && w.type === 'pawn') {
+          finishGame('Victoria de Blancas: un peón llegó a la fila 8.');
+          return true;
+        }
+        const b = state.board[7][c];
+        if (b && b.side === 'b' && b.type === 'pawn') {
+          finishGame('Victoria de Negras: un peón llegó a la fila 1.');
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function finishGame(text) {
+      state.gameOver = true;
+      state.resultText = text;
+      log(text);
+      renderAll();
+    }
+
+    function resignGame() {
+      if (state.gameOver) return;
+      finishGame('Blancas se rindieron. Victoria de Negras.');
+    }
+
+    function offerDraw() {
+      if (state.gameOver) return;
+      finishGame('Partida finalizada en tablas por acuerdo.');
+    }
+
+    function endTurn() {
+      if (checkGoalWin()) return;
+      pendingAbility = null;
+      state.selected = null;
+      state.randomFreePickReady = false;
+
+      const endingSide = state.turn;
+
+      // Reducir duraciones que pertenecen al bando que acaba de terminar su turno
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < 4; c++) {
+          const p = state.board[r][c];
+          if (p && p.side === endingSide) {
+            if (p.stunned > 0) p.stunned--;
+            if (p.shieldBlocked > 0) p.shieldBlocked--;
+          }
+        }
+      }
+
+      if (state.embestidaCd[endingSide] > 0) state.embestidaCd[endingSide]--;
+      if (state.shieldBanTurns[endingSide] > 0) state.shieldBanTurns[endingSide]--;
+      state.blockAttack[endingSide] = false;
+
+      if (endingSide === 'w' && !state.genDeployed && state.genDelay > 0) {
+        state.genDelay--;
+      }
+
+      state.turn = endingSide === 'w' ? 'b' : 'w';
+      renderAll();
+
+      if (!state.gameOver && state.turn === 'b') {
+        setTimeout(aiTurn, 420);
+      }
+    }
+
+    function aiTurn() {
+      if (state.gameOver || state.turn !== 'b') return;
+      const moves = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < 4; c++) {
+          const p = state.board[r][c];
+          if (p && p.side === 'b') {
+            for (const m of getMoves(r, c)) moves.push({ fr: r, fc: c, tr: m.r, tc: m.c, cap: m.cap });
+          }
+        }
+      }
+      if (moves.length) {
+        const caps = moves.filter(m => m.cap);
+        const pick = caps.length ? caps[Math.floor(Math.random() * caps.length)] : moves[Math.floor(Math.random() * moves.length)];
+        const moving = state.board[pick.fr][pick.fc];
+        const target = state.board[pick.tr][pick.tc];
+        if (target) {
+          if (state.blockAttack.w) {
+            log('Ataque de Negras bloqueado.');
+          } else if (applyHit('b', pick.tr, pick.tc, false, moving)) {
+            state.board[pick.fr][pick.fc] = null;
+            state.board[pick.tr][pick.tc] = moving;
+          }
+        } else {
+          state.board[pick.fr][pick.fc] = null;
+          state.board[pick.tr][pick.tc] = moving;
+        }
+        log(`Negras actúan en ${coordName(pick.tr, pick.tc)}.`);
+      }
+      endTurn();
+    }
+
+    function onSquareClick(r, c) {
+      if (state.gameOver) return;
+      if (pendingAbility) {
+        resolveAbility(r, c);
+        return;
+      }
+      if (state.turn !== 'w') return;
+
+      const sel = state.selected;
+      if (sel) {
+        const legal = getMoves(sel.r, sel.c).find(m => m.r === r && m.c === c);
+        if (legal) {
+          const moving = state.board[sel.r][sel.c];
+          const target = state.board[r][c];
+          if (target) {
+            if (state.blockAttack.b) {
+              log('Ataque bloqueado.');
+              endTurn();
+              return;
+            }
+            if (applyHit('w', r, c, false, moving)) {
+              state.board[sel.r][sel.c] = null;
+              state.board[r][c] = moving;
+            }
+          } else {
+            state.board[sel.r][sel.c] = null;
+            state.board[r][c] = moving;
+          }
+          log(`Blancas mueven ${moving.type} a ${coordName(r, c)}.`);
+          endTurn();
+          return;
+        }
+      }
+
+      const clicked = state.board[r][c];
+      state.selected = (clicked && clicked.side === 'w') ? { r, c } : null;
+      renderAll();
+    }
+
+    function resolveAbility(r, c) {
+      const { type, src, free } = pendingAbility;
+      const gPos = findGen();
+      const casterPiece = gPos ? gPos.p : null;
+
+      if (type === 'bomb') {
+        for (let rr = Math.max(0, r - 1); rr <= Math.min(ROWS - 1, r + 1); rr++) {
+          for (let cc = Math.max(0, c - 1); cc <= Math.min(3, c + 1); cc++) {
+            const t = state.board[rr][cc];
+            if (t && t.side === 'b') applyHit('w', rr, cc, false, casterPiece);
+          }
+        }
+        log(`💣 ¡Bomba lanzada por la Torre trasera sobre ${coordName(r, c)}!`);
+      } else if (type === 'explosive') {
+        if (state.board[r][c] && state.board[r][c].side === 'b') applyHit('w', r, c, false, casterPiece);
+        log(`Explosivo detonado en ${coordName(r, c)}.`);
+      } else if (type === 'stun') {
+        const target = state.board[r][c];
+        if (!target || target.side !== 'b') {
+          log('Selecciona una pieza enemiga para electrocutar con Posición defensiva.');
+          return;
+        }
+        target.stunned = 1;
+        log(`⚡ ¡Posición defensiva! ${target.type} en ${coordName(r, c)} electrocutada por 1 turno (no puede moverse ni atacar; quien la mate hereda este efecto por 1 turno).`);
+      } else if (type === 'laser3' || type === 'laser4' || type === 'laser_diag') {
+        const range = type === 'laser4' ? 4 : 3;
+        const dr = Math.sign(r - src.r);
+        const dc = Math.sign(c - src.c);
+        if (type === 'laser_diag' && (Math.abs(dr) !== 1 || Math.abs(dc) !== 1)) {
+          log('El láser diagonal debe apuntar en diagonal.');
+          return;
+        }
+        if (dr === 0 && dc === 0) return;
+        for (let s = 1; s <= range; s++) {
+          const nr = src.r + dr * s, nc = src.c + dc * s;
+          if (!inBounds(nr, nc)) break;
+          if (state.board[nr][nc] && state.board[nr][nc].side === 'b') applyHit('w', nr, nc, false, casterPiece);
+        }
+        log(`Láser de ${range} casillas desde ${coordName(src.r, src.c)} hacia ${coordName(r, c)}.`);
+      } else if (type === 'hit2x1') {
+        for (let cc = c; cc <= Math.min(3, c + 1); cc++) {
+          if (state.board[r][cc] && state.board[r][cc].side === 'b') applyHit('w', r, cc, false, casterPiece);
+        }
+        log(`¡Golpe 2×1 ejecutado en ${coordName(r, c)}!`);
+      }
+
+      pendingAbility = null;
+      if (!free) {
+        endTurn();
+      } else {
+        log('✨ La habilidad gratuita de Elección random (15%) se usó SIN gastar tu turno.');
+        renderAll();
+      }
+    }
+
+    function findGen() {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < 4; c++) {
+          const p = state.board[r][c];
+          if (p && p.side === 'w' && p.type === 'general') return { r, c, p };
+        }
+      }
+      return null;
+    }
+
+    function deployGeneral() {
+      if (state.gameOver || state.turn !== 'w' || state.genDeployed) return;
+      const g = GENERALS[state.genId];
+
+      if (state.genDelay > 0) {
+        log(`⏳ Armada lenta: ${g.name} no puede salir todavía (${state.genDelay} turno(s) restante(s)).`);
+        return;
+      }
+
+      if (g.id === 'ex09' && !state.kingAlive.w) {
+        log('¡El Titán Mutante (EX-09) requiere que el Rey Blanco esté vivo sí o sí para crearse!');
+        return;
+      }
+
+      for (let c = 0; c < 4; c++) {
+        if (!state.board[7][c]) {
+          const canGetShield = state.shieldBanTurns.w === 0 && countShielded('w') < MAX_SHIELDED_UNITS;
+          const shields = canGetShield ? Math.min(MAX_SHIELDS_UNIT, g.initialShields) : 0;
+          state.board[7][c] = {
+            id: `gen_w_${g.id}`,
+            side: 'w',
+            type: 'general',
+            genId: g.id,
+            val: PIECE_VALUES.general,
+            shields,
+            shieldBlocked: 0,
+            stunned: 0
+          };
+          state.genDeployed = true;
+          log(`${g.name} creado en ${coordName(7, c)} con ${shields} escudo(s).`);
+          endTurn();
+          return;
+        }
+      }
+      log('No hay casilla libre en la fila 1 para crear al General.');
+    }
+
+    // Embestida o Rompescudos:
+    // - Si no hay pieza rival delante -> no puede volver a usarse por 2 turnos (cooldown = 2)
+    // - Si hay pieza rival delante -> rompe escudos (<2 elimina la pieza y avanza; >=2 rompe 2 escudos y bloquea escudos al rival)
+    function executeEmbestida(gPos, isFree = false) {
+      if (state.embestidaCd.w > 0 && !isFree) {
+        log(`Embestida en enfriamiento por ${state.embestidaCd.w} turno(s).`);
+        return;
+      }
+      const fr = gPos.r - 1;
+      const target = inBounds(fr, gPos.c) ? state.board[fr][gPos.c] : null;
+
+      if (!target || target.side !== 'b') {
+        state.embestidaCd.w = 2;
+        log('🚫 Embestida sin pieza rival delante: no podrá usarse por 2 turnos.');
+        if (!isFree) endTurn();
+        else renderAll();
+        return;
+      }
+
+      const eliminated = applyHit('w', fr, gPos.c, true, gPos.p);
+      if (eliminated && !state.board[fr][gPos.c]) {
+        state.board[fr][gPos.c] = gPos.p;
+        state.board[gPos.r][gPos.c] = null;
+      }
+
+      if (!isFree) endTurn();
+      else renderAll();
+    }
+
+    // Elección random: 15% de activarse; permite seleccionar cualquier habilidad 1 vez sin gastar turno
+    function triggerEleccionRandom() {
+      if (state.gameOver || state.turn !== 'w') return;
+      const gPos = findGen();
+      if (!gPos) return;
+
+      if (Math.random() <= 0.15) {
+        state.randomFreePickReady = true;
+        log('🎲 ¡Elección random activada (15%)! Elige CUALQUIER habilidad abajo para usarla 1 vez SIN gastar tu turno.');
+        renderAll();
+      } else {
+        log('🎲 Elección random (15%): no se activó esta vez (gasta tu turno).');
+        endTurn();
+      }
+    }
+
+    function useRandomFreeSkill(skillKey) {
+      const gPos = findGen();
+      if (!gPos || !state.randomFreePickReady) return;
+      state.randomFreePickReady = false;
+
+      if (skillKey === 'embestida') {
+        executeEmbestida(gPos, true);
+        return;
+      }
+      if (skillKey === 'block') {
+        state.blockAttack.b = true;
+        log('✨ Bloqueo de ataque activado 1 vez SIN gastar turno.');
+        renderAll();
+        return;
+      }
+
+      pendingAbility = { type: skillKey, src: gPos, free: true };
+      log(`✨ Habilidad "${skillKey}" seleccionada mediante Elección random (1 uso sin gastar turno).`);
+      renderAll();
+    }
+
+    function buyPiece(type, cost) {
+      if (state.gameOver || state.turn !== 'w' || state.enemyPawns.w < cost) return;
+      for (let c = 0; c < 4; c++) {
+        if (!state.board[7][c]) {
+          state.enemyPawns.w -= cost;
+          state.board[7][c] = {
+            id: `w_${type}_${Date.now()}`,
+            side: 'w',
+            type,
+            val: PIECE_VALUES[type],
+            shields: 0,
+            shieldBlocked: 0,
+            stunned: 0
+          };
+          log(`Compraste ${type} (${cost} peones rivales) en ${coordName(7, c)}.`);
+          endTurn();
+          return;
+        }
+      }
+      log('No hay casillas libres en la fila 1.');
+    }
+
+    function revivePawn(col) {
+      if (state.gameOver || state.turn !== 'w') return;
+      const idx = state.deadPawnCols.w.indexOf(col);
+      if (idx === -1 || state.board[7][col]) return;
+      state.deadPawnCols.w.splice(idx, 1);
+      state.board[7][col] = {
+        id: `wp_rev_${col}_${Date.now()}`,
+        side: 'w',
+        type: 'pawn',
+        val: 1,
+        shields: 0,
+        shieldBlocked: 0,
+        stunned: 0
+      };
+      log(`Peón revivido en ${coordName(7, col)} (1 turno).`);
+      endTurn();
+    }
+
+    function cancelAbility() {
+      pendingAbility = null;
+      renderAll();
+    }
+
+    function generalSvg(genId, shields = 0) {
+      const shieldRing = shields > 0
+        ? `<circle cx="32" cy="32" r="30" fill="none" stroke="#60a5fa" stroke-width="2.6" stroke-dasharray="6 2"/>`
+        : '';
+
+      if (genId === 'peonizh') {
+        // Peonizh: yelmo/armadura de peón veterano dorado y bronce con visera táctica, núcleo ámbar y espada/escudo
+        return `
+          <svg class="piece-svg" viewBox="0 0 64 64">
+            ${shieldRing}
+            <ellipse cx="32" cy="56" rx="18" ry="4" fill="rgba(0,0,0,0.4)"/>
+            <!-- Escudo de vanguardia izquierdo -->
+            <path d="M12 28 L22 25 L22 44 Q17 49 12 44 Z" fill="#92400e" stroke="#fbbf24" stroke-width="1.8"/>
+            <line x1="17" y1="28" x2="17" y2="45" stroke="#fde68a" stroke-width="1.4"/>
+            <!-- Espada derecha -->
+            <path d="M48 16 L51 16 L50 38 L47 38 Z" fill="#e5e7eb" stroke="#9ca3af" stroke-width="1"/>
+            <rect x="44" y="37" width="10" height="3" rx="1" fill="#d97706"/>
+            <rect x="47.5" y="40" width="3" height="6" fill="#78350f"/>
+            <!-- Base y coraza de peón veterano -->
+            <path d="M18 53 L46 53 L42 45 L22 45 Z" fill="#b45309" stroke="#fcd34d" stroke-width="1.6"/>
+            <path d="M21 45 L24 27 L40 27 L43 45 Z" fill="#d97706" stroke="#fde68a" stroke-width="1.6"/>
+            <!-- Núcleo energético ámbar en el pecho -->
+            <polygon points="32,31 36,36 32,41 28,36" fill="#fef08a" stroke="#f59e0b" stroke-width="1.5"/>
+            <!-- Yelmo dorado con visera táctica -->
+            <circle cx="32" cy="18" r="10" fill="#f59e0b" stroke="#fef3c7" stroke-width="1.8"/>
+            <path d="M24 17 L40 17 L38 21 L26 21 Z" fill="#1f2937" stroke="#fbbf24" stroke-width="1"/>
+            <rect x="27" y="18" width="10" height="2" fill="#fde047"/>
+            <path d="M30 8 L34 8 L33 12 L31 12 Z" fill="#fef3c7"/>
+          </svg>
+        `;
+      }
+
+      if (genId === 'horllo') {
+        // Horllo: corcel blindado de guerra en azul cobalto y acero con crin brillante y ariete frontal
+        return `
+          <svg class="piece-svg" viewBox="0 0 64 64">
+            ${shieldRing}
+            <ellipse cx="32" cy="56" rx="19" ry="4" fill="rgba(0,0,0,0.4)"/>
+            <!-- Torre acoplada en la cabeza (requisito 2.- Caballo) -->
+            <path d="M25 13 L25 7 L28 7 L28 9 L31 9 L31 7 L33 7 L33 9 L36 9 L36 7 L39 7 L39 13 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="1.3"/>
+            <!-- Pedestal acorazado -->
+            <path d="M16 53 L48 53 L44 46 L20 46 Z" fill="#1e3a8a" stroke="#93c5fd" stroke-width="1.6"/>
+            <!-- Crin energética cian -->
+            <path d="M22 15 Q14 22 16 34 Q18 40 21 45 L26 45 Q23 30 27 18 Z" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.2"/>
+            <!-- Cabeza y cuello de corcel blindado -->
+            <path d="M22 46 L25 22 L31 13 L36 16 L46 23 L44 30 L36 29 L38 46 Z" fill="#1d4ed8" stroke="#bfdbfe" stroke-width="1.8"/>
+            <!-- Placa frontal de ariete / embestida -->
+            <path d="M37 22 L49 24 L46 32 L36 30 Z" fill="#94a3b8" stroke="#f8fafc" stroke-width="1.5"/>
+            <polygon points="48,25 53,27 47,30" fill="#e2e8f0"/>
+            <!-- Visor óptico -->
+            <polygon points="33,19 39,20 37,23 32,22" fill="#7dd3fc"/>
+            <!-- Aura triple de escudos (3 gemas frontales) -->
+            <circle cx="27" cy="37" r="2.2" fill="#60a5fa" stroke="#fff" stroke-width="0.8"/>
+            <circle cx="32" cy="39" r="2.2" fill="#60a5fa" stroke="#fff" stroke-width="0.8"/>
+            <circle cx="37" cy="37" r="2.2" fill="#60a5fa" stroke="#fff" stroke-width="0.8"/>
+          </svg>
+        `;
+      }
+
+      if (genId === 'mortefos') {
+        // Mortefos: mitra alta arcana en violeta y obsidiana con orbe de rayo eléctrico cian flotando
+        return `
+          <svg class="piece-svg" viewBox="0 0 64 64">
+            ${shieldRing}
+            <ellipse cx="32" cy="56" rx="18" ry="4" fill="rgba(0,0,0,0.4)"/>
+            <!-- Orbe eléctrico flotante sobre la mitra -->
+            <circle cx="32" cy="8" r="4.2" fill="#22d3ee" stroke="#ecfeff" stroke-width="1.3"/>
+            <path d="M25 8 L28 6 M39 8 L36 6" stroke="#67e8f9" stroke-width="1.4" stroke-linecap="round"/>
+            <!-- Base obsidiana -->
+            <path d="M17 53 L47 53 L43 46 L21 46 Z" fill="#1e1b2e" stroke="#c084fc" stroke-width="1.6"/>
+            <!-- Túnica arcana violeta -->
+            <path d="M21 46 L24 31 L40 31 L43 46 Z" fill="#581c87" stroke="#d8b4fe" stroke-width="1.6"/>
+            <!-- Mitra alta de alfil -->
+            <path d="M22 31 Q20 20 32 13 Q44 20 42 31 Z" fill="#3b0764" stroke="#e9d5ff" stroke-width="1.8"/>
+            <!-- Hendidura rúnica de la mitra -->
+            <path d="M32 16 L32 27 M28 21 L36 21" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+            <!-- Báculo lateral izquierdo -->
+            <line x1="15" y1="18" x2="15" y2="52" stroke="#a855f7" stroke-width="2.2"/>
+            <circle cx="15" cy="16" r="3" fill="#38bdf8" stroke="#fff" stroke-width="1"/>
+          </svg>
+        `;
+      }
+
+      if (genId === 'vigilante') {
+        // El Vigilante: torreón fortaleza carmesí y hierro oscuro con almenas, ojo láser central y doble anillo
+        return `
+          <svg class="piece-svg" viewBox="0 0 64 64">
+            ${shieldRing}
+            <ellipse cx="32" cy="56" rx="19" ry="4" fill="rgba(0,0,0,0.4)"/>
+            <!-- Doble anillo de defensa -->
+            <circle cx="32" cy="33" r="24" fill="none" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="4 3"/>
+            <circle cx="32" cy="33" r="20" fill="none" stroke="#fda4af" stroke-width="1"/>
+            <!-- Base fortaleza hierro oscuro -->
+            <path d="M16 53 L48 53 L44 46 L20 46 Z" fill="#1f242d" stroke="#fb7185" stroke-width="1.6"/>
+            <!-- Cuerpo torreón carmesí -->
+            <path d="M20 46 L22 21 L42 21 L44 46 Z" fill="#9f1239" stroke="#fecdd3" stroke-width="1.8"/>
+            <!-- Almenas superiores -->
+            <path d="M19 21 L19 13 L24 13 L24 17 L29 17 L29 13 L35 13 L35 17 L40 17 L40 13 L45 13 L45 21 Z" fill="#374151" stroke="#fda4af" stroke-width="1.5"/>
+            <!-- Visor láser óptico central brillante -->
+            <rect x="24" y="27" width="16" height="7" rx="3.5" fill="#111827" stroke="#fda4af" stroke-width="1.4"/>
+            <circle cx="32" cy="30.5" r="3" fill="#ff2a5f"/>
+            <circle cx="32" cy="30.5" r="1.3" fill="#ffffff"/>
+            <!-- Placas verticales -->
+            <line x1="27" y1="36" x2="27" y2="45" stroke="#fecdd3" stroke-width="1.4"/>
+            <line x1="37" y1="36" x2="37" y2="45" stroke="#fecdd3" stroke-width="1.4"/>
+          </svg>
+        `;
+      }
+
+      // El Titán Mutante (EX-09): coloso mutado verde esmeralda y obsidiana con grietas malditas, hombreras asimétricas y visor triple
+      return `
+        <svg class="piece-svg" viewBox="0 0 64 64">
+          ${shieldRing}
+          <ellipse cx="32" cy="57" rx="21" ry="4.2" fill="rgba(0,0,0,0.45)"/>
+          <!-- Corona de Rey-Titán -->
+          <path d="M24 12 L27 7 L32 11 L37 7 L40 12 Z" fill="#34d399" stroke="#ecfdf5" stroke-width="1.3"/>
+          <!-- Base colosal obsidiana -->
+          <path d="M14 54 L50 54 L46 47 L18 47 Z" fill="#0f172a" stroke="#34d399" stroke-width="1.8"/>
+          <!-- Torso mutado verde esmeralda y obsidiana -->
+          <path d="M18 47 L16 25 L32 21 L48 25 L46 47 Z" fill="#065f46" stroke="#6ee7b7" stroke-width="1.8"/>
+          <!-- Hombreras asimétricas -->
+          <path d="M11 24 L21 19 L22 31 L12 32 Z" fill="#10b981" stroke="#d1fae5" stroke-width="1.5"/>
+          <path d="M43 18 L54 22 L51 34 L42 30 Z" fill="#111827" stroke="#34d399" stroke-width="1.7"/>
+          <polygon points="52,20 57,17 54,25" fill="#34d399"/>
+          <!-- Grietas de energía maldita en el pecho -->
+          <path d="M32 25 L28 33 L34 36 L30 44" fill="none" stroke="#a7f3d0" stroke-width="2" stroke-linecap="round"/>
+          <!-- Cabeza con visor triple -->
+          <rect x="23" y="12" width="18" height="10" rx="3" fill="#064e3b" stroke="#6ee7b7" stroke-width="1.6"/>
+          <circle cx="27" cy="17" r="1.6" fill="#6ee7b7"/>
+          <circle cx="32" cy="16.5" r="2" fill="#ffffff"/>
+          <circle cx="37" cy="17" r="1.6" fill="#6ee7b7"/>
+        </svg>
+      `;
+    }
+
+    function pieceSvg(p) {
+      if (p.type === 'general') {
+        return generalSvg(p.genId || state.genId, p.shields);
+      }
+
+      const isW = p.side === 'w';
+      const fill = isW ? '#f8fafc' : '#1e242b';
+      const stroke = isW ? '#111827' : '#e5e7eb';
+      const accent = isW ? '#cbd5e1' : '#4b5563';
+      const ring = p.shields > 0
+        ? `<circle cx="32" cy="32" r="29" fill="none" stroke="#60a5fa" stroke-width="2.8"/>`
+        : '';
+
+      let shape = '';
+      if (p.type === 'pawn') {
+        shape = `
+          <path d="M19 52 L45 52 L42 46 L22 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M23 46 Q25 32 28 28 L36 28 Q39 32 41 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <ellipse cx="32" cy="27" rx="8" ry="2.5" fill="${accent}" stroke="${stroke}" stroke-width="1.8"/>
+          <circle cx="32" cy="18" r="7.5" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+        `;
+      } else if (p.type === 'rook') {
+        shape = `
+          <path d="M17 52 L47 52 L44 46 L20 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M22 46 L24 23 L40 23 L42 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M19 23 L19 14 L25 14 L25 18 L29 18 L29 14 L35 14 L35 18 L39 18 L39 14 L45 14 L45 23 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+        `;
+      } else if (p.type === 'knight') {
+        shape = `
+          <path d="M17 52 L47 52 L44 46 L20 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M22 46 C21 34 23 21 30 14 L33 11 L35 16 C41 18 46 23 45 29 C44 32 39 32 36 31 C36 36 39 41 42 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <circle cx="36" cy="21" r="1.7" fill="${stroke}"/>
+        `;
+      } else if (p.type === 'bishop') {
+        shape = `
+          <path d="M17 52 L47 52 L44 46 L20 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M23 46 L26 33 L38 33 L41 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M24 33 C22 23 27 16 32 13 C37 16 42 23 40 33 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <circle cx="32" cy="10" r="2.6" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+          <line x1="29" y1="22" x2="35" y2="26" stroke="${stroke}" stroke-width="2" stroke-linecap="round"/>
+        `;
+      } else if (p.type === 'queen') {
+        shape = `
+          <path d="M16 52 L48 52 L45 46 L19 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2"/>
+          <path d="M20 46 L16 21 L25 31 L32 17 L39 31 L48 21 L44 46 Z" fill="${fill}" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round"/>
+          <circle cx="16" cy="18" r="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+          <circle cx="32" cy="14" r="2.5" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+          <circle cx="48" cy="18" r="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.8"/>
+        `;
+      }
+
+      return `
+        <svg class="piece-svg" viewBox="0 0 64 64">
+          ${ring}
+          ${shape}
+        </svg>
+      `;
+    }
+
+    function renderStartScreen() {
+      const grid = document.getElementById('startGenGrid');
+      grid.innerHTML = '';
+      Object.values(GENERALS).forEach(g => {
+        const div = document.createElement('div');
+        div.className = `gen-option ${draftGeneralId === g.id ? 'active' : ''}`;
+        div.innerHTML = `
+          <div class="gen-option-top">
+            <div class="gen-portrait" style="border-color:${g.color};">
+              ${generalSvg(g.id, 0)}
+            </div>
+            <div>
+              <h3>${g.name}</h3>
+              <div class="small-note">${g.role} · Escudos: ${g.initialShields}×${g.delay > 0 ? ` · Lenta: ${g.delay}t` : ''}</div>
+            </div>
+          </div>
+          <p>${g.desc}</p>
+        `;
+        div.onclick = () => {
+          draftGeneralId = g.id;
+          document.getElementById('startSelectedSummary').innerHTML = `General elegido: <strong>${g.name}</strong>`;
+          renderStartScreen();
+        };
+        grid.appendChild(div);
+      });
+    }
+
+    function openStartScreen() {
+      draftGeneralId = state ? state.genId : 'peonizh';
+      renderStartScreen();
+      document.getElementById('startScreen').classList.remove('hidden');
+    }
+
+    function confirmStartGame() {
+      document.getElementById('startScreen').classList.add('hidden');
+      state = createState(draftGeneralId);
+      pendingAbility = null;
+      log(`Partida iniciada con ${GENERALS[draftGeneralId].name}. Peones en a1–d1 y a8–d8.`);
+      renderAll();
+    }
+
+    function resetGame() {
+      const gen = state ? state.genId : draftGeneralId;
+      state = createState(gen);
+      pendingAbility = null;
+      log(`Partida reiniciada con ${GENERALS[gen].name}.`);
+      renderAll();
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('board');
+      board.innerHTML = '';
+      const legal = state.selected ? getMoves(state.selected.r, state.selected.c) : [];
+
+      for (let r = 0; r < ROWS; r++) {
+        const lbl = document.createElement('div');
+        lbl.className = 'coord';
+        lbl.textContent = ROWS - r;
+        board.appendChild(lbl);
+
+        for (let c = 0; c < 4; c++) {
+          const sq = document.createElement('div');
+          sq.className = `sq ${(r + c) % 2 === 0 ? 'light' : 'dark'}`;
+          if (state.selected && state.selected.r === r && state.selected.c === c) sq.classList.add('selected');
+          const m = legal.find(x => x.r === r && x.c === c);
+          if (m) sq.classList.add(m.cap ? 'hl-cap' : 'hl-move');
+
+          const coord = document.createElement('span');
+          coord.className = 'sq-label';
+          coord.textContent = coordName(r, c);
+          sq.appendChild(coord);
+
+          const p = state.board[r][c];
+          if (p) {
+            sq.insertAdjacentHTML('beforeend', pieceSvg(p));
+            if (p.shields > 0) sq.insertAdjacentHTML('beforeend', `<span class="tag-shield">🛡${p.shields}/4</span>`);
+            if (p.stunned > 0) sq.insertAdjacentHTML('beforeend', `<span class="tag-stun">⚡${p.stunned}</span>`);
+            if (p.shieldBlocked > 0) sq.insertAdjacentHTML('beforeend', `<span class="tag-block">🚫🛡</span>`);
+          }
+          sq.onclick = () => onSquareClick(r, c);
+          board.appendChild(sq);
+        }
+      }
+
+      board.appendChild(document.createElement('div'));
+      for (let c = 0; c < 4; c++) {
+        const lbl = document.createElement('div');
+        lbl.className = 'coord';
+        lbl.textContent = COLS[c];
+        board.appendChild(lbl);
+      }
+    }
+
+    function renderPanels() {
+      const g = GENERALS[state.genId];
+      document.getElementById('turnPill').textContent = `Turno: ${state.turn === 'w' ? 'Blancas' : 'Negras'}`;
+      document.getElementById('turnPill').className = `pill ${state.turn}`;
+      document.getElementById('ptsW').textContent = `Pts W: ${state.points.w}`;
+      document.getElementById('ptsB').textContent = `Pts B: ${state.points.b}`;
+      document.getElementById('pawnsW').textContent = `Peones rivales (W): ${state.enemyPawns.w}`;
+      document.getElementById('pawnsB').textContent = `Peones rivales (B): ${state.enemyPawns.b}`;
+
+      const shieldedCount = countShielded('w');
+      document.getElementById('shieldCountLabel').textContent = `${shieldedCount} / ${MAX_SHIELDED_UNITS}`;
+
+      const banRow = document.getElementById('shieldBanRow');
+      if (state.shieldBanTurns.w > 0) {
+        banRow.style.display = 'flex';
+        document.getElementById('shieldBanTurns').textContent = `${state.shieldBanTurns.w}t`;
+      } else {
+        banRow.style.display = 'none';
+      }
+
+      const shieldBtn = document.getElementById('shieldBtn');
+      if (state.turn !== 'w' || state.gameOver || !state.selected) {
+        shieldBtn.disabled = true;
+        shieldBtn.textContent = state.shieldBanTurns.w > 0 ? `🚫 Escudos bloqueados (${state.shieldBanTurns.w}t)` : '🛡 Colocar +1 Escudo';
+      } else {
+        const p = state.board[state.selected.r][state.selected.c];
+        const chk = canShield('w', p);
+        shieldBtn.disabled = !chk.ok;
+        shieldBtn.textContent = chk.ok ? `🛡 Escudo en ${coordName(state.selected.r, state.selected.c)}` : `🛡 ${chk.msg}`;
+      }
+
+      // Tienda + 4.- Dama
+      const shop = document.getElementById('shopGrid');
+      shop.innerHTML = '';
+      [
+        ['knight', 'Caballo', 3],
+        ['bishop', 'Alfil', 3],
+        ['rook', 'Torre', 5]
+      ].forEach(([t, label, cost]) => {
+        const el = document.createElement('div');
+        el.className = 'shop-card';
+        el.innerHTML = `
+          <strong>${label} (Val ${cost})</strong>
+          <span class="small-note">Coste: ${cost} peones</span>
+          <button ${state.turn !== 'w' || state.gameOver || state.enemyPawns.w < cost ? 'disabled' : ''} onclick="buyPiece('${t}', ${cost})">Comprar</button>
+        `;
+        shop.appendChild(el);
+      });
+
+      const qReq = checkQueenRequirements('w');
+      const queenCard = document.createElement('div');
+      queenCard.className = 'shop-card queen-card';
+      queenCard.innerHTML = `
+        <strong>4.- Dama (Valor 9)</strong>
+        <span class="small-note">Requiere: Rey vivo, 3 escudos, 1 caballo, 1 alfil, 1 peón y 1 torre.</span>
+        <div class="req-list">
+          <span class="req-badge ${qReq.hasKing ? 'met' : 'miss'}">♔ Rey</span>
+          <span class="req-badge ${qReq.has3Shields ? 'met' : 'miss'}">🛡 Escudos (${qReq.shieldsTotal}/3)</span>
+          <span class="req-badge ${qReq.hasKnight ? 'met' : 'miss'}">1 Caballo</span>
+          <span class="req-badge ${qReq.hasBishop ? 'met' : 'miss'}">1 Alfil</span>
+          <span class="req-badge ${qReq.hasPawn ? 'met' : 'miss'}">1 Peón</span>
+          <span class="req-badge ${qReq.hasRook ? 'met' : 'miss'}">1 Torre</span>
+        </div>
+        <button class="gold" ${state.turn !== 'w' || state.gameOver || !qReq.allMet ? 'disabled' : ''} onclick="summonQueen()">Invocar Dama</button>
+      `;
+      shop.appendChild(queenCard);
+
+      const rev = document.getElementById('reviveGrid');
+      rev.innerHTML = '';
+      for (let c = 0; c < 4; c++) {
+        const ok = state.deadPawnCols.w.includes(c) && !state.board[7][c];
+        const b = document.createElement('button');
+        b.textContent = `${COLS[c]}1`;
+        b.disabled = state.turn !== 'w' || state.gameOver || !ok;
+        b.onclick = () => revivePawn(c);
+        rev.appendChild(b);
+      }
+
+      // Panel de ascenso a General para la pieza seleccionada
+      const promoBox = document.getElementById('promotionBox');
+      const selPos = state.selected;
+      const selPiece = selPos ? state.board[selPos.r][selPos.c] : null;
+      const promo = selPiece ? getPromotionRequirements('w', selPiece, selPos) : null;
+
+      if (!promo) {
+        promoBox.innerHTML = `
+          <strong>Ascenso a General</strong>
+          <p class="small-note">Selecciona un Peón, Caballo, Torre o Alfil aliado para ver sus requisitos de ascenso.</p>
+          <button disabled>Ascender a General</button>
+        `;
+      } else {
+        const badges = promo.reqs.map(r =>
+          `<span class="req-badge ${r.ok ? 'met' : 'miss'}">${r.label}</span>`
+        ).join('');
+        const ex09Blocked = state.genId === 'ex09' && !state.kingAlive.w;
+        const slowBlocked = promo.genId === 'mortefos' && state.genDelay > 0;
+        const canPromote = state.turn === 'w' && !state.gameOver && promo.allMet && !ex09Blocked && !slowBlocked;
+        promoBox.innerHTML = `
+          <strong>${promo.title} (${coordName(selPos.r, selPos.c)})</strong>
+          <div class="req-list">${badges}</div>
+          ${ex09Blocked ? '<span class="small-note" style="color:#fca5a5;">EX-09 exige Rey vivo sí o sí.</span>' : ''}
+          ${slowBlocked ? `<span class="small-note">Armada lenta: ${state.genDelay}t restantes.</span>` : ''}
+          <button class="gold" ${canPromote ? '' : 'disabled'} onclick="promoteSelectedToGeneral()">Ascender a General</button>
+        `;
+      }
+
+      // Selector de habilidad gratuita cuando se activa Elección random (15%)
+      const rndBox = document.getElementById('randomPickerContainer');
+      if (state.randomFreePickReady && gPos && state.turn === 'w' && !state.gameOver) {
+        rndBox.innerHTML = `
+          <div class="random-picker-box">
+            <strong style="font-size:0.8rem;color:#7dd3fc;">🎲 Elección random activa — Selecciona 1 habilidad (NO gasta turno):</strong>
+            <div class="skills">
+              <button onclick="useRandomFreeSkill('bomb')">💣 Torre Bombas</button>
+              <button onclick="useRandomFreeSkill('hit2x1')">Golpe 2×1</button>
+              <button onclick="useRandomFreeSkill('laser4')">Láser 4</button>
+              <button onclick="useRandomFreeSkill('laser_diag')">Láser Diag 3</button>
+              <button onclick="useRandomFreeSkill('explosive')">Explosivo</button>
+              <button onclick="useRandomFreeSkill('stun')">⚡ Rayo 1t</button>
+              <button onclick="useRandomFreeSkill('embestida')">💥 Embestida</button>
+              <button onclick="useRandomFreeSkill('block')">🛡 Bloquear 1t</button>
+            </div>
+          </div>
+        `;
+      } else {
+        rndBox.innerHTML = '';
+      }
+
+      document.getElementById('cancelAbilityBtn').style.display = pendingAbility ? 'inline-block' : 'none';
+      document.getElementById('abilityStatus').textContent = pendingAbility
+        ? `Objetivo: ${pendingAbility.type}${pendingAbility.free ? ' (GRATIS - 1 uso)' : ''}`
+        : '';
+
+      const banner = document.getElementById('endBanner');
+      banner.classList.toggle('show', state.gameOver);
+      document.getElementById('endBannerText').textContent = state.resultText;
+    }
+
+    function renderLogs() {
+      document.getElementById('logBox').innerHTML = state.logs.map(l => `<div class="log-item">${l}</div>`).join('');
+    }
+
+    function renderAll() {
+      renderBoard();
+      renderPanels();
+      renderLogs();
+    }
+
+    state = createState(draftGeneralId);
+    renderStartScreen();
+    renderAll();
+  </script>
+</body>
+</html>

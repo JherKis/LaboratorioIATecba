@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>El Último Hombre en Pie - Savannah Apocalipsis</title>
+    <!-- Phaser 3 CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Roboto+Condensed:wght@400;700&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            background-color: #111315;
+            color: #e2e8f0;
+            font-family: 'Roboto Condensed', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        /* Pantalla de Inicio / Historia */
+        #intro-screen {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(18, 22, 26, 0.96) 0%, rgba(35, 39, 43, 0.94) 100%);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 2rem;
+            text-align: center;
+            backdrop-filter: blur(6px);
+        }
+
+        .title-main {
+            font-family: 'Bebas Neue', cursive;
+            font-size: clamp(2.8rem, 6vw, 5.2rem);
+            letter-spacing: 4px;
+            color: #f8fafc;
+            text-shadow: 0 4px 20px rgba(220, 38, 38, 0.7), 0 0 40px rgba(0,0,0,0.9);
+            margin-bottom: 0.2rem;
+            line-height: 1;
+        }
+
+        .subtitle {
+            font-size: 1.1rem;
+            color: #ef4444;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+        }
+
+        .story-card {
+            max-width: 780px;
+            background: rgba(15, 17, 20, 0.85);
+            border: 1px solid #374151;
+            border-left: 5px solid #dc2626;
+            border-radius: 10px;
+            padding: 1.5rem 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+            text-align: left;
+        }
+
+        .story-card h2 {
+            font-family: 'Bebas Neue', cursive;
+            font-size: 1.6rem;
+            color: #fbbf24;
+            letter-spacing: 1.5px;
+            margin-bottom: 0.6rem;
+        }
+
+        .story-card p {
+            font-size: 1.02rem;
+            line-height: 1.55;
+            color: #cbd5e1;
+            margin-bottom: 0.7rem;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 0.6rem;
+            max-width: 780px;
+            width: 100%;
+            margin-bottom: 1.8rem;
+            text-align: left;
+        }
+
+        .control-item {
+            background: rgba(30, 35, 42, 0.8);
+            border: 1px solid #4b5563;
+            padding: 0.5rem 0.8rem;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .key-badge {
+            background: #dc2626;
+            color: white;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            white-space: nowrap;
+        }
+
+        .btn-start {
+            font-family: 'Bebas Neue', cursive;
+            font-size: 1.9rem;
+            letter-spacing: 2px;
+            padding: 0.8rem 3rem;
+            background: linear-gradient(180deg, #ef4444 0%, #b91c1c 100%);
+            color: white;
+            border: 2px solid #fca5a5;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 6px 25px rgba(220, 38, 38, 0.5);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .btn-start:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 10px 30px rgba(239, 68, 68, 0.75);
+        }
+
+        .btn-start:active {
+            transform: translateY(1px);
+        }
+
+        /* Pantalla de Game Over */
+        #gameover-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(10, 5, 5, 0.92);
+            z-index: 110;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .stats-box {
+            background: #1f2429;
+            border: 1px solid #4b5563;
+            border-radius: 8px;
+            padding: 1.2rem 2.5rem;
+            margin: 1.2rem 0 1.8rem 0;
+            font-size: 1.2rem;
+        }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <div id="game-container">
+        <!-- Pantalla de Inicio con Historia de Ellis -->
+        <div id="intro-screen">
+            <div class="subtitle">Savannah, Georgia • Apocalipsis Zombi</div>
+            <h1 class="title-main">EL ÚLTIMO HOMBRE EN PIE</h1>
+
+            <div class="story-card">
+                <h2>LA HISTORIA DE ELLIS</h2>
+                <p>
+                    <strong>Ellis</strong> era un joven mecánico que vivía en <strong>Savannah, Georgia</strong>. Trabajaba reparando automóviles y pasaba gran parte de su tiempo con sus amigos. Le apasionaban los coches, las motocicletas, las herramientas y las aventuras.
+                </p>
+                <p>
+                    Cuando el virus comenzó a propagarse, Savannah se convirtió en una ciudad gris y desolada: autos destruidos cubiertos de musgo, edificios en llamas y calles manchadas de sangre. Utilizando su ingenio de mecánico, armas improvisadas y la leal compañía de su <strong>lobo guardián</strong>, Ellis lucha por sobrevivir día y noche contra hordas de infectados mutantes.
+                </p>
+            </div>
+
+            <div class="controls-grid">
+                <div class="control-item"><span class="key-badge">W / S</span> Avanzar / Retroceder</div>
+                <div class="control-item"><span class="key-badge">SHIFT</span> Correr (Usa Estamina)</div>
+                <div class="control-item"><span class="key-badge">ESPACIO</span> Saltar</div>
+                <div class="control-item"><span class="key-badge">W + Objeto</span> Trepar coches / escaleras</div>
+                <div class="control-item"><span class="key-badge">CLIC IZQ</span> Disparar arma</div>
+                <div class="control-item"><span class="key-badge">CLIC DER</span> Golpe cuerpo a cuerpo</div>
+                <div class="control-item"><span class="key-badge">TECLA 1</span> Usar vendaje (5s / +20 HP)</div>
+                <div class="control-item"><span class="key-badge">EXPLORAR</span> Recoge armas y vendajes</div>
+            </div>
+
+            <button class="btn-start" id="start-btn">SOBREVIVIR EN SAVANNAH</button>
+        </div>
+
+        <!-- Pantalla de Game Over -->
+        <div id="gameover-screen">
+            <div class="subtitle">HAS CAÍDO EN SAVANNAH</div>
+            <h1 class="title-main" style="color: #ef4444;">FIN DE LA PARTIDA</h1>
+            <div class="stats-box" id="final-stats">
+                Infectados eliminados: 0<br>
+                Días sobrevividos: 1
+            </div>
+            <button class="btn-start" id="restart-btn">VOLVER A INTENTARLO</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * SINTETIZADOR DE AUDIO WEB AUDIO API (Sin archivos externos)
+         * Genera disparos, golpes, ladridos, explosiones y sonidos de curación.
+         */
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playGunshot(weaponType) {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+
+                // Ruido blanco para explosión de pólvora
+                const bufferSize = this.ctx.sampleRate * (weaponType === 'Escopeta' ? 0.35 : 0.18);
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.05));
+                }
+
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(weaponType === 'Escopeta' ? 900 : 1800, now);
+                filter.frequency.exponentialRampToValueAtTime(120, now + 0.18);
+
+                const gain = this.ctx.createGain();
+                const vol = weaponType === 'Escopeta' ? 0.45 : (weaponType === 'Pistola' ? 0.25 : 0.32);
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            playMelee() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(65, now + 0.12);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.13);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.14);
+            }
+
+            playWolfBark() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, now);
+                osc.frequency.linearRampToValueAtTime(340, now + 0.06);
+                osc.frequency.exponentialRampToValueAtTime(110, now + 0.18);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.19);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+
+            playPickup() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.setValueAtTime(660, now + 0.07);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            playExplosion() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.6;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.18));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(500, now);
+                filter.frequency.linearRampToValueAtTime(60, now + 0.55);
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+        }
+
+        const sfx = new SoundFX();
+
+        /**
+         * CONFIGURACIÓN DE ARMAS DISPONIBLES
+         */
+        const WEAPONS = {
+            'Pistola': {
+                name: 'Pistola 9mm',
+                damage: 25,
+                fireRate: 280,
+                bulletSpeed: 950,
+                spread: 0.03,
+                pellets: 1,
+                color: '#cbd5e1',
+                auto: false
+            },
+            'AK-47': {
+                name: 'AK-47',
+                damage: 32,
+                fireRate: 135,
+                bulletSpeed: 1100,
+                spread: 0.07,
+                pellets: 1,
+                color: '#d97706',
+                auto: true
+            },
+            'Escopeta': {
+                name: 'Escopeta Táctica',
+                damage: 18,
+                fireRate: 750,
+                bulletSpeed: 880,
+                spread: 0.22,
+                pellets: 6,
+                color: '#475569',
+                auto: false
+            },
+            'SCAR': {
+                name: 'Rifle SCAR-H',
+                damage: 42,
+                fireRate: 165,
+                bulletSpeed: 1250,
+                spread: 0.035,
+                pellets: 1,
+                color: '#eab308',
+                auto: true
+            }
+        };
+
+        /**
+         * ESCENA PRINCIPAL DEL JUEGO EN PHASER 3
+         */
+        class SavannahScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'SavannahScene' });
+            }
+
+            preload() {
+                // Generamos todas las texturas proceduralmente mediante Canvas/Graphics para nitidez total
+                this.generateProceduralTextures();
+            }
+
+            generateProceduralTextures() {
+                // 1. ELLIS (Hombre piel blanca, pelo negro, gorra, polera blanca, pantalón azul, tenis negros)
+                const ellisGfx = this.make.graphics({ x: 0, y: 0, add: false });
+                // Tenis negros
+                ellisGfx.fillStyle(0x111827, 1);
+                ellisGfx.fillRoundedRect(10, 56, 11, 8, 3);
+                ellisGfx.fillRoundedRect(23, 56, 11, 8, 3);
+                // Suela blanca tenis
+                ellisGfx.fillStyle(0xe5e7eb, 1);
+                ellisGfx.fillRect(10, 62, 11, 2);
+                ellisGfx.fillRect(23, 62, 11, 2);
+                // Pantalón azul (jeans de mecánico)
+                ellisGfx.fillStyle(0x1d4ed8, 1);
+                ellisGfx.fillRect(12, 38, 8, 19);
+                ellisGfx.fillRect(24, 38, 8, 19);
+                ellisGfx.fillRect(12, 35, 20, 7);
+                // Polera / Camiseta blanca
+                ellisGfx.fillStyle(0xf8fafc, 1);
+                ellisGfx.fillRoundedRect(10, 18, 24, 19, 4);
+                // Detalle chaleco/herramientas sutil
+                ellisGfx.lineStyle(1.5, 0x94a3b8, 1);
+                ellisGfx.strokeRect(11, 19, 22, 17);
+                // Cabeza (piel blanca clara)
+                ellisGfx.fillStyle(0xfde6d8, 1);
+                ellisGfx.fillCircle(22, 11, 8);
+                // Pelo negro (patillas y nuca)
+                ellisGfx.fillStyle(0x111111, 1);
+                ellisGfx.fillRect(14, 7, 4, 7);
+                ellisGfx.fillRect(26, 8, 3, 5);
+                // Ojo
+                ellisGfx.fillStyle(0x0f172a, 1);
+                ellisGfx.fillCircle(26, 10, 1.5);
+                // Gorra de mecánico (azul oscuro/blanca con visera)
+                ellisGfx.fillStyle(0x1e3a8a, 1);
+                ellisGfx.fillRoundedRect(14, 2, 16, 6, 3);
+                ellisGfx.fillStyle(0xffffff, 1);
+                ellisGfx.fillRect(22, 3, 7, 4);
+                ellisGfx.fillStyle(0x1e3a8a, 1);
+                ellisGfx.fillRect(22, 6, 14, 2.5); // Visera hacia adelante
+                ellisGfx.generateTexture('ellis', 44, 64);
+                ellisGfx.destroy();
+
+                // 2. LOBO GUARDIÁN (Pelo negro y blanco, ojos azules brillantes)
+                const wolfGfx = this.make.graphics({ x: 0, y: 0, add: false });
+                // Cola peluda negra y blanca
+                wolfGfx.fillStyle(0x111827, 1);
+                wolfGfx.fillEllipse(8, 22, 14, 7);
+                wolfGfx.fillStyle(0xf8fafc, 1);
+                wolfGfx.fillCircle(4, 23, 3.5);
+                // Patas
+                wolfGfx.fillStyle(0x1f2937, 1);
+                wolfGfx.fillRect(14, 26, 5, 12);
+                wolfGfx.fillRect(22, 26, 5, 12);
+                wolfGfx.fillRect(34, 26, 5, 12);
+                wolfGfx.fillRect(41, 26, 5, 12);
+                // Patas blancas abajo
+                wolfGfx.fillStyle(0xf8fafc, 1);
+                wolfGfx.fillRect(14, 34, 5, 4);
+                wolfGfx.fillRect(34, 34, 5, 4);
+                // Cuerpo negro lomo
+                wolfGfx.fillStyle(0x111827, 1);
+                wolfGfx.fillRoundedRect(12, 13, 34, 15, 6);
+                // Pecho y vientre blanco
+                wolfGfx.fillStyle(0xf1f5f9, 1);
+                wolfGfx.fillRoundedRect(16, 21, 29, 7, 4);
+                // Cabeza de lobo
+                wolfGfx.fillStyle(0x111827, 1);
+                wolfGfx.fillCircle(46, 14, 9);
+                // Hocico blanco/gris
+                wolfGfx.fillStyle(0xf8fafc, 1);
+                wolfGfx.fillRoundedRect(49, 13, 10, 6, 3);
+                // Nariz negra
+                wolfGfx.fillStyle(0x000000, 1);
+                wolfGfx.fillCircle(58, 14, 2);
+                // Orejas puntiagudas
+                wolfGfx.fillStyle(0x111827, 1);
+                wolfGfx.fillTriangle(41, 8, 44, 0, 47, 8);
+                wolfGfx.fillTriangle(46, 8, 49, 1, 52, 8);
+                // OJO AZUL INTENSO
+                wolfGfx.fillStyle(0x38bdf8, 1);
+                wolfGfx.fillCircle(50, 11, 2.2);
+                wolfGfx.fillStyle(0xe0f2fe, 1);
+                wolfGfx.fillCircle(50.5, 10.5, 0.9);
+                wolfGfx.generateTexture('wolf', 62, 40);
+                wolfGfx.destroy();
+
+                // 3. VENDAJE (Botiquín / Venda blanca con cruz roja)
+                const bandageGfx = this.make.graphics({ x: 0, y: 0, add: false });
+                bandageGfx.fillStyle(0xf8fafc, 1);
+                bandageGfx.fillRoundedRect(2, 4, 24, 16, 4);
+                bandageGfx.lineStyle(2, 0x94a3b8, 1);
+                bandageGfx.strokeRoundedRect(2, 4, 24, 16, 4);
+                bandageGfx.fillStyle(0xdc2626, 1);
+                bandageGfx.fillRect(12, 7, 4, 10);
+                bandageGfx.fillRect(9, 10, 10, 4);
+                bandageGfx.generateTexture('bandage', 28, 24);
+                bandageGfx.destroy();
+
+                // 4. TEXTURAS DE ARMAS PARA EL SUELO Y MANO
+                this.createWeaponTexture('gun_Pistola', 24, 12, 0x94a3b8, false);
+                this.createWeaponTexture('gun_AK-47', 42, 14, 0xb45309, true);
+                this.createWeaponTexture('gun_Escopeta', 40, 13, 0x334155, false);
+                this.createWeaponTexture('gun_SCAR', 42, 15, 0xca8a04, true);
+
+                // 5. BALA Y PARTÍCULAS
+                const bulletGfx = this.make.graphics({ x: 0, y: 0, add: false });
+                bulletGfx.fillStyle(0xfef08a, 1);
+                bulletGfx.fillRoundedRect(0, 0, 12, 4, 2);
+                bulletGfx.generateTexture('bullet', 12, 4);
+                bulletGfx.destroy();
+
+                // 6. AUTO DESTRUIDO CON VENTANAS ROTAS Y MUSGO
+                const carGfx = this.make.graphics({ x: 0, y: 0, add: false });
+                // Carrocería oxidada
+                carGfx.fillStyle(0x4b5563, 1);
+                carGfx.fillRoundedRect(6, 36, 158, 34, 8);
+                carGfx.fillStyle(0x374151, 1);
+                carGfx.fillRoundedRect(32, 12, 96, 28, 10);
+                // Ventanas rotas (oscuras con picos de vidrio)
+                carGfx.fillStyle(0x111827, 1);
+                carGfx.fillRect(40, 17, 36, 18);
+                carGfx.fillRect(84, 17, 36, 18);
+                carGfx.fillStyle(0x93c5fd, 0.5);
+                carGfx.fillTriangle(40, 17, 50, 17, 40, 28);
+                carGfx.fillTriangle(120, 35, 108, 35, 120, 22);
+                // Musgo verde cubriendo el coche
+                carGfx.fillStyle(0x3f6212, 0.85);
+                carGfx.fillEllipse(45, 13, 35, 8);
+                carGfx.fillEllipse(135, 38, 40, 10);
+                carGfx.fillEllipse(20, 58, 30, 12);
+                carGfx.fillStyle(0x4d7c0f, 0.8);
+                carGfx.fillCircle(95, 42, 12);
+                // Ruedas pinchadas
+                carGfx.fillStyle(0x090d16, 1);
+                carGfx.fillCircle(38, 70, 16);
+                carGfx.fillCircle(132, 70, 16);
+                carGfx.fillStyle(0x6b7280, 1);
+                carGfx.fillCircle(38, 70, 7);
+                carGfx.fillCircle(132, 70, 7);
+                carGfx.generateTexture('wrecked_car', 170, 86);
+                carGfx.destroy();
+
+                // 7. TEXTURAS DE ZOMBIS E INFECTADOS ESPECIALES
+                this.generateZombieTextures();
+            }
+
+            createWeaponTexture(key, w, h, mainColor, hasMag) {
+                const g = this.make.graphics({ x: 0, y: 0, add: false });
+                g.fillStyle(0x1e293b, 1);
+                g.fillRect(2, 3, w - 4, 5); // Cañón
+                g.fillStyle(mainColor, 1);
+                g.fillRect(4, 4, w * 0.55, 6); // Cuerpo
+                g.fillStyle(0x0f172a, 1);
+                g.fillRect(6, 8, 5, 6); // Empuñadura
+                if (hasMag) {
+                    g.fillStyle(0x334155, 1);
+                    g.fillRect(w * 0.45, 8, 5, 7); // Cargador
+                }
+                g.generateTexture(key, w, h + 4);
+                g.destroy();
+            }
+
+            generateZombieTextures() {
+                // Común
+                this.makeZombieSprite('z_common', 40, 62, 0x657c6a, 0x374151, 0x1f2937, 'normal');
+                // Smoker (verde pálido, pústulas y lengua larga)
+                this.makeZombieSprite('z_smoker', 44, 68, 0x6b8e6b, 0x2f4f4f, 0x1e293b, 'smoker');
+                // Hunter (sudadera azul oscuro con capucha, postura agazapada)
+                this.makeZombieSprite('z_hunter', 42, 56, 0x7c857e, 0x1e3a8a, 0x111827, 'hunter');
+                // Boomer (enorme, gordo, pústulas brillantes)
+                this.makeZombieSprite('z_boomer', 66, 68, 0x849b76, 0x3f4e3c, 0x1f2937, 'boomer');
+                // Charger (brazo derecho gigante mutado)
+                this.makeZombieSprite('z_charger', 56, 70, 0x8a7968, 0x451a03, 0x1c1917, 'charger');
+                // Jockey (pequeño, jorobado, risa maniaca)
+                this.makeZombieSprite('z_jockey', 38, 48, 0x9ca3af, 0x52525b, 0x27272a, 'jockey');
+                // Spitter (cuello largo, ácido verde brillante en boca)
+                this.makeZombieSprite('z_spitter', 42, 68, 0x78866b, 0x4d7c0f, 0x1a2e05, 'spitter');
+                // Witch (pálida, pelo largo blanco/gris, garras rojas)
+                this.makeZombieSprite('z_witch', 40, 62, 0xe2e8f0, 0x334155, 0x1e293b, 'witch');
+                // Tank (gigante musculoso masivo)
+                this.makeZombieSprite('z_tank', 86, 94, 0x7f5549, 0x450a0a, 0x1c1917, 'tank');
+            }
+
+            makeZombieSprite(key, w, h, skinColor, shirtColor, pantsColor, type) {
+                const g = this.make.graphics({ x: 0, y: 0, add: false });
+                const cx = w / 2;
+
+                if (type === 'boomer') {
+                    // Cuerpo obeso explosivo
+                    g.fillStyle(pantsColor, 1);
+                    g.fillRect(cx - 16, h - 20, 12, 20);
+                    g.fillRect(cx + 4, h - 20, 12, 20);
+                    g.fillStyle(skinColor, 1);
+                    g.fillCircle(cx, h - 34, 24);
+                    // Pústulas verdes de bilis
+                    g.fillStyle(0xa3e635, 0.9);
+                    g.fillCircle(cx - 10, h - 36, 5);
+                    g.fillCircle(cx + 11, h - 30, 6);
+                    g.fillCircle(cx, h - 24, 4);
+                    // Cabeza
+                    g.fillStyle(skinColor, 1);
+                    g.fillCircle(cx, 12, 10);
+                } else if (type === 'tank') {
+                    // Gigante ultra musculoso
+                    g.fillStyle(pantsColor, 1);
+                    g.fillRect(cx - 22, h - 28, 16, 28);
+                    g.fillRect(cx + 6, h - 28, 16, 28);
+                    // Torso masivo
+                    g.fillStyle(skinColor, 1);
+                    g.fillRoundedRect(cx - 32, 18, 64, 50, 12);
+                    // Brazos gigantes
+                    g.fillRoundedRect(cx - 40, 22, 14, 46, 6);
+                    g.fillRoundedRect(cx + 26, 22, 14, 46, 6);
+                    // Cabeza pequeña en comparación
+                    g.fillCircle(cx, 13, 10);
+                } else if (type === 'charger') {
+                    g.fillStyle(pantsColor, 1);
+                    g.fillRect(cx - 12, h - 24, 9, 24);
+                    g.fillRect(cx + 3, h - 24, 9, 24);
+                    g.fillStyle(shirtColor, 1);
+                    g.fillRoundedRect(cx - 16, 18, 32, 28, 6);
+                    // Brazo mutante enorme
+                    g.fillStyle(skinColor, 1);
+                    g.fillRoundedRect(cx + 10, 16, 16, 42, 7);
+                    g.fillCircle(cx, 12, 9);
+                } else {
+                    // Estándar / Especiales humanoides
+                    g.fillStyle(pantsColor, 1);
+                    g.fillRect(cx - 9, h - 24, 7, 24);
+                    g.fillRect(cx + 2, h - 24, 7, 24);
+                    g.fillStyle(shirtColor, 1);
+                    g.fillRoundedRect(cx - 11, 18, 22, 22, 4);
+                    // Brazos extendidos de zombi
+                    g.fillStyle(skinColor, 1);
+                    g.fillRect(cx - 16, 20, 24, 6);
+                    // Cabeza
+                    g.fillCircle(cx, 11, 8);
+                }
+
+                // Detalles específicos por mutación
+                if (type === 'smoker') {
+                    // Lengua roja/verde saliendo
+                    g.fillStyle(0xef4444, 1);
+                    g.fillRect(cx - 18, 13, 16, 3);
+                    g.fillStyle(0x84cc16, 0.8);
+                    g.fillCircle(cx + 6, 24, 4);
+                } else if (type === 'spitter') {
+                    // Ácido verde goteando
+                    g.fillStyle(0x4ade80, 1);
+                    g.fillCircle(cx - 5, 15, 3);
+                    g.fillRect(cx - 6, 15, 3, 14);
+                } else if (type === 'witch') {
+                    // Pelo largo blanco/plateado y garras ensangrentadas
+                    g.fillStyle(0xf1f5f9, 1);
+                    g.fillRect(cx - 8, 5, 16, 22);
+                    g.fillStyle(0xdc2626, 1);
+                    g.fillRect(cx - 18, 20, 6, 4);
+                }
+
+                // Ojos brillantes de infectado
+                g.fillStyle(type === 'witch' ? 0xef4444 : 0xfef08a, 1);
+                g.fillCircle(cx - 3, 10, 1.8);
+
+                g.generateTexture(key, w, h);
+                g.destroy();
+            }
+
+            create() {
+                // Dimensiones del mundo de Savannah (extenso para exploración)
+                this.WORLD_WIDTH = 4200;
+                this.WORLD_HEIGHT = 760;
+                this.GROUND_Y = 670;
+
+                this.physics.world.setBounds(0, 0, this.WORLD_WIDTH, this.WORLD_HEIGHT);
+
+                // Estado del jugador y partida
+                this.stats = {
+                    hp: 100,
+                    maxHp: 100,
+                    stamina: 100,
+                    maxStamina: 100,
+                    wolfHp: 100,
+                    wolfMaxHp: 100,
+                    ammo: 60,
+                    maxAmmo: 100,
+                    bandages: 2,
+                    kills: 0,
+                    dayCount: 1,
+                    isNight: false,
+                    cycleTime: 0, // 0 a 60 segundos por ciclo completo (30s día, 30s noche)
+                    isHealing: false,
+                    healTimer: 0,
+                    healDuration: 5000, // 5 segundos para curarse
+                    lastFired: 0,
+                    lastMelee: 0,
+                    facing: 1, // 1 derecha, -1 izquierda
+                    isGameOver: false,
+                    // Estados por habilidades de infectados especiales
+                    stunnedTimer: 0,
+                    jockeyTimer: 0,
+                    pulledBySmoker: null
+                };
+
+                // Arma aleatoria inicial (Pistola, AK-47, Escopeta o SCAR)
+                const weaponKeys = Object.keys(WEAPONS);
+                const randomWeaponKey = weaponKeys[Math.floor(Math.random() * weaponKeys.length)];
+                this.currentWeaponKey = randomWeaponKey;
+
+                // 1. CONSTRUIR ENTORNO DE SAVANNAH (Cielo gris, edificios en llamas, coches destruidos, sangre)
+                this.buildSavannahEnvironment();
+
+                // 2. CREAR JUGADOR (ELLIS) Y ARMA VISUAL
+                this.player = this.physics.add.sprite(250, this.GROUND_Y - 50, 'ellis');
+                this.player.setCollideWorldBounds(true);
+                this.player.setDepth(20);
+                this.player.body.setSize(28, 60);
+                this.player.body.setOffset(8, 4);
+
+                this.weaponSprite = this.add.sprite(this.player.x, this.player.y, 'gun_' + this.currentWeaponKey);
+                this.weaponSprite.setDepth(21);
+                this.weaponSprite.setOrigin(0.2, 0.5);
+
+                // 3. CREAR LOBO COMPAÑERO (Pelo negro y blanco, ojos azules)
+                this.wolf = this.physics.add.sprite(190, this.GROUND_Y - 30, 'wolf');
+                this.wolf.setCollideWorldBounds(true);
+                this.wolf.setDepth(19);
+                this.wolf.body.setSize(48, 32);
+                this.wolf.body.setOffset(7, 8);
+                this.wolfAttackCooldown = 0;
+
+                // 4. GRUPOS DE FÍSICAS (Suelo, Plataformas escalables, Balas, Zombis, Objetos, Ácido, Rocas)
+                this.physics.add.collider(this.player, this.groundLayer);
+                this.physics.add.collider(this.wolf, this.groundLayer);
+
+                // Plataformas superiores (techos de coches, balcones) donde se puede parar encima
+                this.physics.add.collider(this.player, this.roofPlatforms);
+                this.physics.add.collider(this.wolf, this.roofPlatforms);
+
+                this.bullets = this.physics.add.group({ allowGravity: false });
+                this.zombies = this.physics.add.group();
+                this.pickups = this.physics.add.group();
+                this.acidPools = this.physics.add.group({ allowGravity: false });
+                this.tankRocks = this.physics.add.group();
+
+                this.physics.add.collider(this.zombies, this.groundLayer);
+                this.physics.add.collider(this.zombies, this.roofPlatforms);
+                this.physics.add.collider(this.pickups, this.groundLayer);
+                this.physics.add.collider(this.pickups, this.roofPlatforms);
+
+                // Colisiones de combate y recolección
+                this.physics.add.overlap(this.bullets, this.zombies, this.onBulletHitZombie, null, this);
+                this.physics.add.overlap(this.player, this.pickups, this.onCollectPickup, null, this);
+                this.physics.add.overlap(this.player, this.acidPools, this.onPlayerTouchAcid, null, this);
+                this.physics.add.overlap(this.player, this.tankRocks, this.onRockHitPlayer, null, this);
+
+                // 5. GENERAR OBJETOS INICIALES EN EL MAPA (Vendajes y armas en el suelo)
+                this.spawnInitialLoot();
+
+                // 6. GENERAR ZOMBIS INICIALES (Pocos en el día)
+                for (let i = 0; i < 6; i++) {
+                    this.spawnZombie(750 + i * 480);
+                }
+
+                // 7. CÁMARA CON SEGUIMIENTO SUAVE
+                this.cameras.main.setBounds(0, 0, this.WORLD_WIDTH, this.WORLD_HEIGHT);
+                this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+
+                // 8. CONTROLES DE TECLADO Y RATÓN
+                this.keys = this.input.keyboard.addKeys({
+                    up: Phaser.Input.Keyboard.KeyCodes.W,
+                    down: Phaser.Input.Keyboard.KeyCodes.S,
+                    arrowUp: Phaser.Input.Keyboard.KeyCodes.UP,
+                    arrowDown: Phaser.Input.Keyboard.KeyCodes.DOWN,
+                    arrowLeft: Phaser.Input.Keyboard.KeyCodes.LEFT,
+                    arrowRight: Phaser.Input.Keyboard.KeyCodes.RIGHT,
+                    space: Phaser.Input.Keyboard.KeyCodes.SPACE,
+                    shift: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+                    one: Phaser.Input.Keyboard.KeyCodes.ONE
+                });
+
+                // Tecla 1: Curarse con vendaje (5 segundos, +20 HP)
+                this.keys.one.on('down', () => this.startHealing());
+
+                // Clic Izquierdo (Disparar) y Clic Derecho (Golpe cuerpo a cuerpo)
+                this.input.on('pointerdown', (pointer) => {
+                    if (this.stats.isGameOver) return;
+                    if (pointer.rightButtonDown()) {
+                        this.performMeleeAttack();
+                    } else if (pointer.leftButtonDown()) {
+                        this.tryShoot();
+                    }
+                });
+
+                // 9. OVERLAY DE NOCHE Y INTERFAZ DE USUARIO (HUD)
+                this.nightOverlay = this.add.rectangle(0, 0, this.scale.width * 2, this.scale.height * 2, 0x050814, 0)
+                    .setOrigin(0)
+                    .setScrollFactor(0)
+                    .setDepth(50);
+
+                this.createHUD();
+
+                // Timer para aparición periódica de zombis (pocos en día, muchos en noche)
+                this.time.addEvent({
+                    delay: 2600,
+                    callback: this.handleZombieWaveSpawner,
+                    callbackScope: this,
+                    loop: true
+                });
+
+                // Timer para reaparición de loot (vendajes/armas/munición)
+                this.time.addEvent({
+                    delay: 14000,
+                    callback: () => {
+                        if (this.pickups.countActive(true) < 12) {
+                            this.spawnRandomLoot(Phaser.Math.Between(300, this.WORLD_WIDTH - 300));
+                        }
+                    },
+                    loop: true
+                });
+
+                // Mensaje inicial de arma aleatoria recibida
+                this.showFloatingNotification(`Arma inicial asignada: ${WEAPONS[this.currentWeaponKey].name}`, '#fbbf24');
+            }
+
+            /**
+             * CONSTRUCCIÓN DEL ENTORNO APOCALÍPTICO DE SAVANNAH
+             */
+            buildSavannahEnvironment() {
+                // Cielo gris nublado apocalíptico
+                this.skyBg = this.add.rectangle(0, 0, this.WORLD_WIDTH, this.WORLD_HEIGHT, 0x6b7280)
+                    .setOrigin(0)
+                    .setDepth(0);
+
+                // Nubes densas grises en el horizonte
+                const cloudsGfx = this.add.graphics().setDepth(1);
+                cloudsGfx.fillStyle(0x4b5563, 0.7);
+                for (let x = 0; x < this.WORLD_WIDTH; x += 260) {
+                    cloudsGfx.fillEllipse(x + 80, 110, 280, 75);
+                    cloudsGfx.fillEllipse(x + 190, 145, 220, 60);
+                }
+
+                // Silueta lejana de edificios de Savannah
+                const bgBuildings = this.add.graphics().setDepth(2);
+                for (let x = 50; x < this.WORLD_WIDTH; x += 310) {
+                    const bh = Phaser.Math.Between(220, 390);
+                    const bw = Phaser.Math.Between(160, 240);
+                    bgBuildings.fillStyle(0x374151, 1);
+                    bgBuildings.fillRect(x, this.GROUND_Y - bh, bw, bh);
+                    // Ventanas rotas oscuras
+                    bgBuildings.fillStyle(0x1f2937, 1);
+                    for (let wy = this.GROUND_Y - bh + 25; wy < this.GROUND_Y - 40; wy += 45) {
+                        for (let wx = x + 20; wx < x + bw - 30; wx += 42) {
+                            bgBuildings.fillRect(wx, wy, 22, 28);
+                        }
+                    }
+                }
+
+                // Suelo sólido continuo de asfalto donde ni el jugador ni los zombis se caen
+                this.groundLayer = this.physics.add.staticGroup();
+                const roadVisual = this.add.graphics().setDepth(10);
+                roadVisual.fillStyle(0x1f2937, 1); // Asfalto oscuro
+                roadVisual.fillRect(0, this.GROUND_Y, this.WORLD_WIDTH, this.WORLD_HEIGHT - this.GROUND_Y);
+                // Línea amarilla desgastada de la carretera
+                roadVisual.fillStyle(0xca8a04, 0.65);
+                for (let x = 20; x < this.WORLD_WIDTH; x += 110) {
+                    roadVisual.fillRect(x, this.GROUND_Y + 26, 55, 6);
+                }
+
+                // Cuerpo físico del suelo continuo
+                const groundCollider = this.add.rectangle(this.WORLD_WIDTH / 2, this.GROUND_Y + 45, this.WORLD_WIDTH, 90, 0x000000, 0);
+                this.physics.add.existing(groundCollider, true);
+                this.groundLayer.add(groundCollider);
+
+                // Grupos para escalar (casas, paredes, escaleras, coches) y techos caminables
+                this.climbableZones = this.physics.add.staticGroup();
+                this.roofPlatforms = this.physics.add.staticGroup();
+
+                // Casas y edificios destruidos en llamas + escaleras escalables
+                const buildingSpots = [450, 1150, 1950, 2750, 3550];
+                buildingSpots.forEach((bx, idx) => {
+                    this.createRuinedBuilding(bx, idx % 2 === 0);
+                });
+
+                // Autos destruidos cubiertos de musgo (también escalables)
+                const carSpots = [680, 980, 1520, 1820, 2380, 3080, 3380, 3920];
+                carSpots.forEach((cx) => {
+                    const car = this.add.image(cx, this.GROUND_Y - 40, 'wrecked_car').setDepth(11);
+                    // Zona escalable alrededor del coche
+                    const climbZone = this.add.rectangle(cx, this.GROUND_Y - 42, 165, 80, 0x000000, 0);
+                    this.physics.add.existing(climbZone, true);
+                    this.climbableZones.add(climbZone);
+
+                    // Techo del coche sólido para pararse encima
+                    const roof = this.add.rectangle(cx, this.GROUND_Y - 76, 130, 10, 0x000000, 0);
+                    this.physics.add.existing(roof, true);
+                    this.roofPlatforms.add(roof);
+                });
+
+                // Sangre y cadáveres en las calles de Savannah
+                const goreGfx = this.add.graphics().setDepth(11);
+                for (let x = 180; x < this.WORLD_WIDTH - 150; x += 215) {
+                    // Charcos de sangre oscura en el asfalto
+                    goreGfx.fillStyle(0x7f1d1d, 0.85);
+                    goreGfx.fillEllipse(x, this.GROUND_Y + 12, Phaser.Math.Between(45, 95), 14);
+                    goreGfx.fillStyle(0x991b1b, 0.7);
+                    goreGfx.fillCircle(x + 28, this.GROUND_Y + 18, 12);
+
+                    // Cadáveres caídos en la calle
+                    if (x % 430 === 180) {
+                        goreGfx.fillStyle(0x4b5563, 1); // Ropa
+                        goreGfx.fillRoundedRect(x - 22, this.GROUND_Y - 8, 36, 10, 4);
+                        goreGfx.fillStyle(0x6b7280, 1); // Cabeza
+                        goreGfx.fillCircle(x + 18, this.GROUND_Y - 5, 6);
+                        goreGfx.fillStyle(0x991b1b, 0.9); // Sangre alrededor
+                        goreGfx.fillEllipse(x, this.GROUND_Y + 2, 52, 8);
+                    }
+                }
+            }
+
+            createRuinedBuilding(x, hasFire) {
+                const bw = 240;
+                const bh = 230;
+                const topY = this.GROUND_Y - bh;
+
+                const g = this.add.graphics().setDepth(5);
+                // Fachada de ladrillo gris/marrón deteriorado
+                g.fillStyle(0x292524, 1);
+                g.fillRect(x, topY, bw, bh);
+                // Techo roto irregular
+                g.fillStyle(0x1c1917, 1);
+                g.fillTriangle(x, topY, x + 70, topY - 25, x + 130, topY);
+                g.fillRect(x, topY - 6, bw, 10);
+
+                // Ventanas rotas y en llamas
+                for (let row = 0; row < 2; row++) {
+                    for (let col = 0; col < 3; col++) {
+                        const wx = x + 28 + col * 68;
+                        const wy = topY + 35 + row * 85;
+                        g.fillStyle(0x090d16, 1);
+                        g.fillRect(wx, wy, 38, 48);
+
+                        // Llamas animadas en algunas ventanas y techo
+                        if (hasFire && (row === 0 || col === 1)) {
+                            this.createAnimatedFire(wx + 19, wy + 44, 0.85);
+                        }
+                    }
+                }
+
+                if (hasFire) {
+                    this.createAnimatedFire(x + 65, topY - 4, 1.2);
+                    this.createAnimatedFire(x + 175, topY - 4, 1.0);
+                }
+
+                // Escalera metálica lateral para trepar al techo de la casa
+                const ladderX = x - 18;
+                g.lineStyle(4, 0x78716c, 1);
+                g.lineBetween(ladderX, topY, ladderX, this.GROUND_Y);
+                g.lineBetween(ladderX + 22, topY, ladderX + 22, this.GROUND_Y);
+                g.lineStyle(3, 0xa8a29e, 1);
+                for (let ly = topY + 14; ly < this.GROUND_Y; ly += 20) {
+                    g.lineBetween(ladderX, ly, ladderX + 22, ly);
+                }
+
+                // Zona escalable (escalera y pared de la casa)
+                const climbWall = this.add.rectangle(x + bw / 2 - 10, topY + bh / 2, bw + 30, bh, 0x000000, 0);
+                this.physics.add.existing(climbWall, true);
+                this.climbableZones.add(climbWall);
+
+                // Plataforma del techo de la casa para caminar arriba
+                const roofPlat = this.add.rectangle(x + bw / 2, topY, bw, 12, 0x000000, 0);
+                this.physics.add.existing(roofPlat, true);
+                this.roofPlatforms.add(roofPlat);
+            }
+
+            createAnimatedFire(x, y, scale) {
+                const flameOuter = this.add.triangle(x, y - 14 * scale, 0, 28 * scale, 14 * scale, 0, 28 * scale, 28 * scale, 0xea580c, 0.9).setDepth(7);
+                const flameInner = this.add.triangle(x, y - 8 * scale, 0, 18 * scale, 9 * scale, 0, 18 * scale, 18 * scale, 0xfacc15, 0.95).setDepth(8);
+
+                this.tweens.add({
+                    targets: [flameOuter, flameInner],
+                    scaleY: { from: 0.85, to: 1.3 },
+                    scaleX: { from: 1.1, to: 0.85 },
+                    alpha: { from: 0.8, to: 1 },
+                    duration: Phaser.Math.Between(180, 320),
+                    yoyo: true,
+                    repeat: -1
+                });
+            }
+
+            /**
+             * GENERACIÓN DE BOTÍN EN EL SUELO (Vendajes +20 HP y Armas: Pistola, AK-47, Escopeta, SCAR)
+             */
+            spawnInitialLoot() {
+                const spots = [420, 760, 1120, 1480, 1890, 2320, 2780, 3250, 3720];
+                const guaranteedTypes = ['bandage', 'AK-47', 'bandage', 'Escopeta', 'SCAR', 'bandage', 'Pistola', 'bandage', 'SCAR'];
+                spots.forEach((sx, i) => {
+                    this.spawnSpecificLoot(sx, guaranteedTypes[i]);
+                });
+            }
+
+            spawnRandomLoot(x) {
+                const pool = ['bandage', 'bandage', 'Pistola', 'AK-47', 'Escopeta', 'SCAR'];
+                const choice = pool[Math.floor(Math.random() * pool.length)];
+                this.spawnSpecificLoot(x, choice);
+            }
+
+            spawnSpecificLoot(x, itemType) {
+                const isBandage = itemType === 'bandage';
+                const tex = isBandage ? 'bandage' : 'gun_' + itemType;
+                const item = this.pickups.create(x, this.GROUND_Y - 25, tex);
+                item.setDepth(15);
+                item.setData('itemType', itemType);
+                item.setBounce(0.2);
+
+                // Etiqueta flotante del objeto
+                const labelText = isBandage ? '+Vendaje' : itemType;
+                const label = this.add.text(x, this.GROUND_Y - 48, labelText, {
+                    fontSize: '12px',
+                    fontFamily: 'Roboto Condensed',
+                    color: isBandage ? '#4ade80' : '#fbbf24',
+                    backgroundColor: 'rgba(0,0,0,0.6)',
+                    padding: { x: 4, y: 2 }
+                }).setOrigin(0.5).setDepth(16);
+
+                item.setData('label', label);
+            }
+
+            onCollectPickup(player, item) {
+                const type = item.getData('itemType');
+                const label = item.getData('label');
+                sfx.playPickup();
+
+                if (type === 'bandage') {
+                    this.stats.bandages += 1;
+                    this.showFloatingNotification('Recogiste Vendaje (+20 HP con tecla 1)', '#4ade80');
+                } else {
+                    // Equipar arma recogida y recargar munición (máximo 100 balas)
+                    this.currentWeaponKey = type;
+                    this.weaponSprite.setTexture('gun_' + type);
+                    this.stats.ammo = Math.min(this.stats.maxAmmo, this.stats.ammo + 35);
+                    this.showFloatingNotification(`Equipaste ${WEAPONS[type].name} (+35 balas)`, '#fbbf24');
+                }
+
+                if (label) label.destroy();
+                item.destroy();
+            }
+
+            /**
+             * CURACIÓN DE 5 SEGUNDOS CON TECLA '1' (+20 DE VIDA)
+             */
+            startHealing() {
+                if (this.stats.isGameOver || this.stats.isHealing) return;
+                if (this.stats.bandages <= 0) {
+                    this.showFloatingNotification('¡No tienes vendajes!', '#ef4444');
+                    return;
+                }
+                if (this.stats.hp >= this.stats.maxHp) {
+                    this.showFloatingNotification('Salud ya está al 100%', '#94a3b8');
+                    return;
+                }
+
+                this.stats.isHealing = true;
+                this.stats.healTimer = 0;
+                this.showFloatingNotification('Aplicando vendaje (5 segundos)...', '#38bdf8');
+            }
+
+            /**
+             * DISPARO CON CLIC IZQUIERDO Y GOLPE CON CLIC DERECHO
+             */
+            tryShoot() {
+                if (this.stats.isGameOver) return;
+
+                // Si estaba curándose, disparar interrumpe el vendaje
+                if (this.stats.isHealing) {
+                    this.stats.isHealing = false;
+                    this.stats.healTimer = 0;
+                    this.showFloatingNotification('Curación interrumpida', '#f87171');
+                }
+
+                const weapon = WEAPONS[this.currentWeaponKey];
+                const now = this.time.now;
+                if (now - this.stats.lastFired < weapon.fireRate) return;
+
+                if (this.stats.ammo <= 0) {
+                    this.showFloatingNotification('¡Sin munición! Busca armas en el suelo', '#ef4444');
+                    this.stats.lastFired = now;
+                    return;
+                }
+
+                this.stats.lastFired = now;
+                this.stats.ammo = Math.max(0, this.stats.ammo - 1);
+                sfx.playGunshot(this.currentWeaponKey);
+
+                // Ángulo hacia el puntero del ratón en el mundo
+                const pointer = this.input.activePointer;
+                const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+                const baseAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y - 6, worldPoint.x, worldPoint.y);
+
+                // Disparar perdigones (1 para rifles/pistola, 6 para escopeta)
+                for (let i = 0; i < weapon.pellets; i++) {
+                    const spreadAngle = baseAngle + Phaser.Math.FloatBetween(-weapon.spread, weapon.spread);
+                    const bullet = this.bullets.create(
+                        this.player.x + Math.cos(baseAngle) * 24,
+                        this.player.y - 6 + Math.sin(baseAngle) * 24,
+                        'bullet'
+                    );
+                    bullet.setDepth(22);
+                    bullet.setRotation(spreadAngle);
+                    bullet.setData('damage', weapon.damage);
+                    this.physics.velocityFromRotation(spreadAngle, weapon.bulletSpeed, bullet.body.velocity);
+
+                    // Destruir bala tras 1.2s
+                    this.time.delayedCall(1200, () => {
+                        if (bullet && bullet.active) bullet.destroy();
+                    });
+                }
+
+                // Destello de disparo (Muzzle flash)
+                const flash = this.add.circle(
+                    this.player.x + Math.cos(baseAngle) * 28,
+                    this.player.y - 6 + Math.sin(baseAngle) * 28,
+                    8, 0xfef08a, 0.9
+                ).setDepth(25);
+                this.time.delayedCall(45, () => flash.destroy());
+            }
+
+            performMeleeAttack() {
+                if (this.stats.isGameOver) return;
+                const now = this.time.now;
+                if (now - this.stats.lastMelee < 450) return;
+                this.stats.lastMelee = now;
+
+                sfx.playMelee();
+
+                // Arco visual de golpe con herramienta de mecánico
+                const hitX = this.player.x + this.stats.facing * 38;
+                const hitY = this.player.y - 4;
+                const slash = this.add.arc(hitX, hitY, 34, -60, 60, false, 0xffffff, 0.6).setDepth(25);
+                if (this.stats.facing === -1) slash.setScale(-1, 1);
+                this.time.delayedCall(120, () => slash.destroy());
+
+                // Dañar y empujar zombis en rango cuerpo a cuerpo
+                this.zombies.getChildren().forEach((z) => {
+                    if (!z.active) return;
+                    const dist = Phaser.Math.Distance.Between(hitX, hitY, z.x, z.y);
+                    if (dist < 62) {
+                        this.damageZombie(z, 35, this.stats.facing * 320);
+                    }
+                });
+            }
+
+            /**
+             * SISTEMA DE ZOMBIS E INFECTADOS ESPECIALES (Smoker, Hunter, Boomer, Charger, Jockey, Spitter, Witch, Tank)
+             */
+            handleZombieWaveSpawner() {
+                if (this.stats.isGameOver) return;
+
+                const activeCount = this.zombies.countActive(true);
+                // En la noche aparecen muchos zombis (hasta 18), en el día pocos (máx 5)
+                const maxAllowed = this.stats.isNight ? 18 : 5;
+                if (activeCount >= maxAllowed) return;
+
+                const spawnCount = this.stats.isNight ? Phaser.Math.Between(2, 4) : 1;
+                for (let i = 0; i < spawnCount; i++) {
+                    const offset = Phaser.Math.Between(520, 880) * (Math.random() < 0.5 ? 1 : -1);
+                    const spawnX = Phaser.Math.Clamp(this.player.x + offset, 80, this.WORLD_WIDTH - 80);
+                    this.spawnZombie(spawnX);
+                }
+            }
+
+            spawnZombie(x, forcedType = null) {
+                // Selección de tipo de infectado
+                let type = forcedType;
+                if (!type) {
+                    const roll = Math.random();
+                    if (roll < 0.48) type = 'common';
+                    else if (roll < 0.57) type = 'smoker';
+                    else if (roll < 0.66) type = 'hunter';
+                    else if (roll < 0.74) type = 'boomer';
+                    else if (roll < 0.82) type = 'charger';
+                    else if (roll < 0.89) type = 'jockey';
+                    else if (roll < 0.95) type = 'spitter';
+                    else if (roll < 0.985) type = 'witch';
+                    else type = 'tank';
+                }
+
+                const configs = {
+                    common:  { tex: 'z_common',  hp: 60,  speed: 105, name: 'Infectado' },
+                    smoker:  { tex: 'z_smoker',  hp: 90,  speed: 85,  name: 'Smoker' },
+                    hunter:  { tex: 'z_hunter',  hp: 85,  speed: 155, name: 'Hunter' },
+                    boomer:  { tex: 'z_boomer',  hp: 50,  speed: 75,  name: 'Boomer' },
+                    charger: { tex: 'z_charger', hp: 160, speed: 110, name: 'Charger' },
+                    jockey:  { tex: 'z_jockey',  hp: 80,  speed: 145, name: 'Jockey' },
+                    spitter: { tex: 'z_spitter', hp: 75,  speed: 90,  name: 'Spitter' },
+                    witch:   { tex: 'z_witch',   hp: 180, speed: 0,   name: 'Witch (No molestar)' },
+                    tank:    { tex: 'z_tank',    hp: 450, speed: 95,  name: 'TANK (JEFE)' }
+                };
+
+                const cfg = configs[type];
+                const z = this.zombies.create(x, this.GROUND_Y - 45, cfg.tex);
+                z.setCollideWorldBounds(true);
+                z.setDepth(18);
+                z.setData('type', type);
+                z.setData('hp', cfg.hp);
+                z.setData('maxHp', cfg.hp);
+                z.setData('baseSpeed', cfg.speed);
+                z.setData('abilityCooldown', 0);
+                z.setData('attackCooldown', 0);
+                z.setData('isAggravated', type !== 'witch'); // Witch empieza pasiva llorando
+                z.setData('isCharging', false);
+
+                // Etiqueta superior para infectados especiales
+                if (type !== 'common') {
+                    const tag = this.add.text(x, z.y - 45, cfg.name, {
+                        fontSize: '12px',
+                        fontWeight: 'bold',
+                        fontFamily: 'Roboto Condensed',
+                        color: type === 'tank' ? '#ef4444' : (type === 'witch' ? '#f472b6' : '#a3e635'),
+                        backgroundColor: 'rgba(0,0,0,0.65)',
+                        padding: { x: 4, y: 1 }
+                    }).setOrigin(0.5).setDepth(19);
+                    z.setData('tag', tag);
+                }
+
+                return z;
+            }
+
+            onBulletHitZombie(bullet, zombie) {
+                if (!bullet.active || !zombie.active) return;
+                const dmg = bullet.getData('damage') || 25;
+                const pushDir = bullet.body.velocity.x >= 0 ? 90 : -90;
+                bullet.destroy();
+                this.damageZombie(zombie, dmg, pushDir);
+            }
+
+            damageZombie(zombie, amount, knockbackX = 0) {
+                if (!zombie.active) return;
+
+                // Si disparan o golpean a la Witch, entra en estado agresivo
+                if (zombie.getData('type') === 'witch' && !zombie.getData('isAggravated')) {
+                    zombie.setData('isAggravated', true);
+                    zombie.setData('baseSpeed', 235);
+                    const tag = zombie.getData('tag');
+                    if (tag) tag.setText('¡WITCH FURIOSA!');
+                    this.showFloatingNotification('¡Has molestado a la Witch!', '#f43f5e');
+                }
+
+                let hp = zombie.getData('hp') - amount;
+                zombie.setData('hp', hp);
+
+                // Efecto visual de sangre
+                this.createBloodSplatter(zombie.x, zombie.y);
+                zombie.setTint(0xff6b6b);
+                this.time.delayedCall(90, () => {
+                    if (zombie && zombie.active) zombie.clearTint();
+                });
+
+                // Retroceso (menos efecto en Tank)
+                if (zombie.getData('type') !== 'tank') {
+                    zombie.setVelocityX(knockbackX);
+                }
+
+                if (hp <= 0) {
+                    this.killZombie(zombie);
+                }
+            }
+
+            killZombie(zombie) {
+                const type = zombie.getData('type');
+                const zx = zombie.x;
+                const zy = zombie.y;
+
+                // HABILIDAD BOOMER: Explota al morir, salpica bilis y atrae una horda
+                if (type === 'boomer') {
+                    sfx.playExplosion();
+                    const boom = this.add.circle(zx, zy, 85, 0x84cc16, 0.7).setDepth(30);
+                    this.time.delayedCall(250, () => boom.destroy());
+                    this.showFloatingNotification('¡Boomer explotó y atrajo una horda!', '#a3e635');
+                    for (let i = 0; i < 4; i++) {
+                        this.spawnZombie(Phaser.Math.Clamp(zx + Phaser.Math.Between(-350, 350), 80, this.WORLD_WIDTH - 80), 'common');
+                    }
+                }
+
+                // Soltar vendaje o munición ocasionalmente al morir
+                if (Math.random() < 0.22) {
+                    this.spawnRandomLoot(zx);
+                }
+
+                const tag = zombie.getData('tag');
+                if (tag) tag.destroy();
+                zombie.destroy();
+
+                this.stats.kills += 1;
+            }
+
+            createBloodSplatter(x, y) {
+                for (let i = 0; i < 5; i++) {
+                    const drop = this.add.circle(
+                        x + Phaser.Math.Between(-8, 8),
+                        y + Phaser.Math.Between(-12, 8),
+                        Phaser.Math.Between(2, 5),
+                        0xb91c1c,
+                        0.9
+                    ).setDepth(25);
+                    this.tweens.add({
+                        targets: drop,
+                        x: drop.x + Phaser.Math.Between(-35, 35),
+                        y: drop.y + Phaser.Math.Between(-20, 25),
+                        alpha: 0,
+                        duration: 350,
+                        onComplete: () => drop.destroy()
+                    });
+                }
+            }
+
+            /**
+             * IA DE CADA ZOMBI Y SUS HABILIDADES ESPECIALES
+             */
+            updateZombies(time, delta) {
+                this.zombies.getChildren().forEach((z) => {
+                    if (!z.active) return;
+
+                    const type = z.getData('type');
+                    const tag = z.getData('tag');
+                    if (tag) {
+                        tag.setPosition(z.x, z.y - (type === 'tank' ? 58 : 42));
+                    }
+
+                    // Determinar objetivo más cercano: Ellis o el Lobo Guardián (los zombis también atacan al lobo)
+                    const distToPlayer = Phaser.Math.Distance.Between(z.x, z.y, this.player.x, this.player.y);
+                    const distToWolf = this.stats.wolfHp > 0
+                        ? Phaser.Math.Distance.Between(z.x, z.y, this.wolf.x, this.wolf.y)
+                        : 999999;
+
+                    const target = distToWolf < distToPlayer * 0.85 ? this.wolf : this.player;
+                    const distToTarget = Math.min(distToPlayer, distToWolf);
+                    const dir = target.x >= z.x ? 1 : -1;
+                    z.setFlipX(dir === -1);
+
+                    // Witch pasiva: si se acercan demasiado (< 110px) se enfurece
+                    if (type === 'witch' && !z.getData('isAggravated')) {
+                        z.setVelocityX(0);
+                        if (distToPlayer < 115) {
+                            z.setData('isAggravated', true);
+                            z.setData('baseSpeed', 235);
+                            if (tag) tag.setText('¡WITCH FURIOSA!');
+                            this.showFloatingNotification('¡Te acercaste demasiado a la Witch!', '#f43f5e');
+                        }
+                        return;
+                    }
+
+                    let abCooldown = z.getData('abilityCooldown') - delta;
+                    z.setData('abilityCooldown', abCooldown);
+
+                    // --- HABILIDADES ESPECIALES ---
+                    if (abCooldown <= 0 && distToPlayer < 460) {
+                        if (type === 'smoker' && distToPlayer > 120 && distToPlayer < 420) {
+                            // SMOKER: Lanza lengua que atrapa y arrastra al jugador
+                            z.setData('abilityCooldown', 5500);
+                            this.triggerSmokerTongue(z);
+                        } else if (type === 'hunter' && distToPlayer > 140 && distToPlayer < 360 && z.body.blocked.down) {
+                            // HUNTER: Salta sobre la víctima y la inmoviliza
+                            z.setData('abilityCooldown', 4500);
+                            z.setVelocity(dir * 420, -340);
+                            if (distToPlayer < 240) {
+                                this.stats.stunnedTimer = 1400;
+                                this.showFloatingNotification('¡Un Hunter saltó sobre ti!', '#38bdf8');
+                            }
+                        } else if (type === 'charger' && distToPlayer > 130 && distToPlayer < 420) {
+                            // CHARGER: Embiste a gran velocidad en línea recta y derriba
+                            z.setData('abilityCooldown', 5000);
+                            z.setData('isCharging', true);
+                            z.setVelocityX(dir * 460);
+                            this.time.delayedCall(900, () => {
+                                if (z && z.active) z.setData('isCharging', false);
+                            });
+                        } else if (type === 'jockey' && distToPlayer < 200 && z.body.blocked.down) {
+                            // JOCKEY: Salta sobre Ellis y altera su movimiento
+                            z.setData('abilityCooldown', 6000);
+                            z.setVelocity(dir * 320, -300);
+                            this.stats.jockeyTimer = 2800;
+                            this.showFloatingNotification('¡Un Jockey controla tus movimientos!', '#facc15');
+                        } else if (type === 'spitter' && distToPlayer < 430) {
+                            // SPITTER: Escupe ácido verde creando zona peligrosa en el suelo
+                            z.setData('abilityCooldown', 5200);
+                            this.spawnAcidPool(this.player.x + Phaser.Math.Between(-40, 40));
+                        } else if (type === 'tank' && distToPlayer > 180 && distToPlayer < 520) {
+                            // TANK: Lanza roca/escombro al jugador
+                            z.setData('abilityCooldown', 4200);
+                            this.throwTankRock(z, dir);
+                        }
+                    }
+
+                    // Movimiento estándar si no está en plena embestida del Charger
+                    if (!z.getData('isCharging')) {
+                        const speed = z.getData('baseSpeed');
+                        z.setVelocityX(dir * speed);
+
+                        // Saltar pequeños obstáculos o coches si persigue
+                        if ((z.body.blocked.left || z.body.blocked.right) && z.body.blocked.down) {
+                            z.setVelocityY(-360);
+                        }
+                    }
+
+                    // Ataque cuerpo a cuerpo al alcanzar a Ellis o al Lobo Guardián
+                    let atkCd = z.getData('attackCooldown') - delta;
+                    z.setData('attackCooldown', atkCd);
+
+                    if (distToTarget < (type === 'tank' ? 68 : 46) && atkCd <= 0) {
+                        z.setData('attackCooldown', 1100);
+                        const dmg = type === 'tank' ? 15 : (type === 'witch' ? 12 : 5); // Los zombis comunes quitan 5 de vida
+
+                        if (target === this.player) {
+                            this.damagePlayer(dmg);
+                            if (z.getData('isCharging')) {
+                                this.player.setVelocity(dir * 380, -240);
+                            }
+                        } else if (target === this.wolf) {
+                            this.damageWolf(dmg);
+                        }
+                    }
+                });
+            }
+
+            triggerSmokerTongue(smoker) {
+                const tongue = this.add.line(0, 0, smoker.x, smoker.y - 12, this.player.x, this.player.y - 8, 0xef4444, 0.9)
+                    .setOrigin(0)
+                    .setLineWidth(4)
+                    .setDepth(28);
+                this.showFloatingNotification('¡La lengua del Smoker te arrastra!', '#ef4444');
+
+                const pullDir = smoker.x > this.player.x ? 1 : -1;
+                this.player.setVelocityX(pullDir * 340);
+
+                this.time.delayedCall(450, () => tongue.destroy());
+            }
+
+            spawnAcidPool(targetX) {
+                const pool = this.acidPools.create(targetX, this.GROUND_Y - 4, null);
+                pool.setVisible(false);
+                pool.body.setSize(110, 14);
+
+                const visual = this.add.ellipse(targetX, this.GROUND_Y - 2, 115, 14, 0x4ade80, 0.85).setDepth(14);
+                this.showFloatingNotification('¡Ácido de Spitter en el suelo!', '#4ade80');
+
+                this.time.delayedCall(5500, () => {
+                    if (pool && pool.active) pool.destroy();
+                    if (visual) visual.destroy();
+                });
+            }
+
+            throwTankRock(tank, dir) {
+                const rock = this.tankRocks.create(tank.x + dir * 30, tank.y - 25, null);
+                rock.setVisible(false);
+                rock.body.setCircle(14);
+
+                const rockVisual = this.add.circle(rock.x, rock.y, 14, 0x57534e, 1).setDepth(24);
+                rock.setData('visual', rockVisual);
+                rock.setVelocity(dir * 420, -290);
+
+                this.time.delayedCall(2500, () => {
+                    if (rockVisual) rockVisual.destroy();
+                    if (rock && rock.active) rock.destroy();
+                });
+            }
+
+            onPlayerTouchAcid() {
+                const now = this.time.now;
+                if (!this.lastAcidTick || now - this.lastAcidTick > 700) {
+                    this.lastAcidTick = now;
+                    this.damagePlayer(5);
+                }
+            }
+
+            onRockHitPlayer(player, rock) {
+                const vis = rock.getData('visual');
+                if (vis) vis.destroy();
+                rock.destroy();
+                this.damagePlayer(12);
+                this.showFloatingNotification('¡Impacto de roca del Tank!', '#ef4444');
+            }
+
+            damagePlayer(amount) {
+                if (this.stats.isGameOver) return;
+                this.stats.hp = Math.max(0, this.stats.hp - amount);
+                this.cameras.main.shake(120, 0.008);
+
+                this.player.setTint(0xef4444);
+                this.time.delayedCall(120, () => {
+                    if (this.player) this.player.clearTint();
+                });
+
+                if (this.stats.hp <= 0) {
+                    this.triggerGameOver();
+                }
+            }
+
+            damageWolf(amount) {
+                if (this.stats.wolfHp <= 0) return;
+                this.stats.wolfHp = Math.max(0, this.stats.wolfHp - amount);
+                this.wolf.setTint(0xef4444);
+                this.time.delayedCall(120, () => {
+                    if (this.wolf) this.wolf.clearTint();
+                });
+
+                if (this.stats.wolfHp <= 0) {
+                    this.wolf.setAlpha(0.35);
+                    this.showFloatingNotification('¡Tu lobo guardián ha caído herido!', '#f87171');
+                }
+            }
+
+            /**
+             * IA DEL LOBO COMPAÑERO (Sigue a Ellis y ataca a los zombis)
+             */
+            updateWolf(delta) {
+                if (this.stats.wolfHp <= 0) {
+                    this.wolf.setVelocityX(0);
+                    return;
+                }
+
+                this.wolfAttackCooldown = Math.max(0, this.wolfAttackCooldown - delta);
+
+                // Buscar el zombi más cercano en un radio de 340px
+                let nearestZombie = null;
+                let minDist = 340;
+
+                this.zombies.getChildren().forEach((z) => {
+                    if (!z.active) return;
+                    // No molestar a la Witch pasiva
+                    if (z.getData('type') === 'witch' && !z.getData('isAggravated')) return;
+                    const d = Phaser.Math.Distance.Between(this.wolf.x, this.wolf.y, z.x, z.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        nearestZombie = z;
+                    }
+                });
+
+                if (nearestZombie) {
+                    // Atacar al zombi cercano
+                    const dir = nearestZombie.x >= this.wolf.x ? 1 : -1;
+                    this.wolf.setFlipX(dir === -1);
+                    this.wolf.setVelocityX(dir * 255);
+
+                    if ((this.wolf.body.blocked.left || this.wolf.body.blocked.right) && this.wolf.body.blocked.down) {
+                        this.wolf.setVelocityY(-370);
+                    }
+
+                    if (minDist < 52 && this.wolfAttackCooldown <= 0) {
+                        this.wolfAttackCooldown = 750;
+                        sfx.playWolfBark();
+                        this.wolf.setVelocityY(-180);
+                        this.damageZombie(nearestZombie, 22, dir * 180);
+                    }
+                } else {
+                    // Seguir fielmente a Ellis
+                    const followX = this.player.x - this.stats.facing * 58;
+                    const dx = followX - this.wolf.x;
+
+                    if (Math.abs(dx) > 25) {
+                        const dir = dx > 0 ? 1 : -1;
+                        this.wolf.setFlipX(dir === -1);
+                        this.wolf.setVelocityX(dir * 230);
+
+                        if ((this.wolf.body.blocked.left || this.wolf.body.blocked.right) && this.wolf.body.blocked.down) {
+                            this.wolf.setVelocityY(-380);
+                        }
+                    } else {
+                        this.wolf.setVelocityX(0);
+                        this.wolf.setFlipX(this.stats.facing === -1);
+                    }
+                }
+            }
+
+            /**
+             * ACTUALIZACIÓN PRINCIPAL DE FÍSICAS, MOVIMIENTO, ESCALADA, CURACIÓN Y DÍA/NOCHE
+             */
+            update(time, delta) {
+                if (this.stats.isGameOver) return;
+
+                // 1. CICLO DÍA Y NOCHE (30s Día con pocos zombis / 30s Noche con muchos zombis)
+                this.stats.cycleTime += delta / 1000;
+                const cyclePos = this.stats.cycleTime % 60;
+                const wasNight = this.stats.isNight;
+                this.stats.isNight = cyclePos >= 30;
+
+                if (this.stats.isNight && !wasNight) {
+                    this.showFloatingNotification('¡CAE LA NOCHE! Las hordas de infectados aumentan...', '#ef4444');
+                } else if (!this.stats.isNight && wasNight) {
+                    this.stats.dayCount += 1;
+                    this.showFloatingNotification(`Amanece el Día ${this.stats.dayCount} en Savannah`, '#38bdf8');
+                }
+
+                // Transición suave de iluminación nocturna
+                const targetAlpha = this.stats.isNight ? 0.56 : 0.0;
+                this.nightOverlay.alpha = Phaser.Math.Linear(this.nightOverlay.alpha, targetAlpha, 0.02);
+
+                // 2. PROCESO DE CURACIÓN DE 5 SEGUNDOS (TECLA 1)
+                if (this.stats.isHealing) {
+                    this.stats.healTimer += delta;
+                    if (this.stats.healTimer >= this.stats.healDuration) {
+                        this.stats.isHealing = false;
+                        this.stats.healTimer = 0;
+                        this.stats.bandages -= 1;
+                        this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + 20);
+                        sfx.playPickup();
+                        this.showFloatingNotification('¡Vendaje aplicado! +20 de Vida', '#4ade80');
+                    }
+                }
+
+                // Reducir temporizadores de estados alterados (Hunter / Jockey)
+                if (this.stats.stunnedTimer > 0) this.stats.stunnedTimer -= delta;
+                if (this.stats.jockeyTimer > 0) this.stats.jockeyTimer -= delta;
+
+                // 3. MOVIMIENTO DEL JUGADOR (W avanzar, S retroceder, Shift correr, Espacio saltar, Trepar)
+                const moveForward = this.keys.up.isDown || this.keys.arrowRight.isDown;
+                const moveBackward = this.keys.down.isDown || this.keys.arrowLeft.isDown;
+                const isRunning = this.keys.shift.isDown && this.stats.stamina > 2 && (moveForward || moveBackward);
+
+                // Detectar si está tocando una zona escalable (casas, paredes, escaleras, coches)
+                const isTouchingClimbable = this.physics.overlap(this.player, this.climbableZones);
+
+                if (this.stats.stunnedTimer > 0) {
+                    // Inmovilizado brevemente por Hunter
+                    this.player.setVelocityX(0);
+                } else {
+                    let speed = isRunning ? 310 : 185;
+                    if (this.stats.isHealing) speed *= 0.45; // Más lento mientras se venda
+
+                    // Estamina: se gasta al correr, se regenera al caminar o descansar
+                    if (isRunning) {
+                        this.stats.stamina = Math.max(0, this.stats.stamina - 24 * (delta / 1000));
+                    } else {
+                        this.stats.stamina = Math.min(this.stats.maxStamina, this.stats.stamina + 16 * (delta / 1000));
+                    }
+
+                    // Si el Jockey está encima, invierte controles de movimiento
+                    const controlInvert = this.stats.jockeyTimer > 0 ? -1 : 1;
+
+                    if (moveForward) {
+                        this.player.setVelocityX(speed * controlInvert);
+                        this.stats.facing = controlInvert;
+                    } else if (moveBackward) {
+                        this.player.setVelocityX(-speed * controlInvert);
+                        this.stats.facing = -controlInvert;
+                    } else {
+                        this.player.setVelocityX(0);
+                    }
+
+                    // Mecánica de trepar casas, paredes, escaleras y coches
+                    if (isTouchingClimbable && (this.keys.up.isDown || this.keys.arrowUp.isDown)) {
+                        this.player.body.allowGravity = false;
+                        this.player.setVelocityY(-180);
+                    } else {
+                        this.player.body.allowGravity = true;
+                    }
+
+                    // Saltar con Espacio
+                    if (Phaser.Input.Keyboard.JustDown(this.keys.space) && (this.player.body.blocked.down || isTouchingClimbable)) {
+                        this.player.body.allowGravity = true;
+                        this.player.setVelocityY(-430);
+                    }
+                }
+
+                // Orientación de Ellis y su arma apuntando hacia el cursor
+                const pointer = this.input.activePointer;
+                const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+                const aimAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y - 6, worldPoint.x, worldPoint.y);
+
+                if (worldPoint.x < this.player.x) {
+                    this.player.setFlipX(true);
+                    this.weaponSprite.setFlipY(true);
+                } else {
+                    this.player.setFlipX(false);
+                    this.weaponSprite.setFlipY(false);
+                }
+
+                this.weaponSprite.setPosition(this.player.x, this.player.y - 4);
+                this.weaponSprite.setRotation(aimAngle);
+
+                // Disparo continuo si el arma es automática (AK-47 / SCAR) y mantiene clic izquierdo
+                if (pointer.leftButtonDown() && WEAPONS[this.currentWeaponKey].auto) {
+                    this.tryShoot();
+                }
+
+                // Actualizar posición visual de rocas del Tank
+                this.tankRocks.getChildren().forEach((r) => {
+                    const vis = r.getData('visual');
+                    if (vis) vis.setPosition(r.x, r.y);
+                });
+
+                // 4. ACTUALIZAR LOBO Y ZOMBIS
+                this.updateWolf(delta);
+                this.updateZombies(time, delta);
+
+                // 5. ACTUALIZAR BARRAS DE INTERFAZ (HUD)
+                this.updateHUD();
+            }
+
+            /**
+             * INTERFAZ DE USUARIO (HUD)
+             * Superior Izquierda: Vida de Ellis (100), Estamina debajo, Arma, Munición (máx 100) y Vendajes.
+             * Superior Derecha: Vida del Lobo Guardián (100) y Ciclo Día/Noche.
+             */
+            createHUD() {
+                const hudDepth = 80;
+
+                // --- PANEL SUPERIOR IZQUIERDO (ELLIS) ---
+                this.add.rectangle(16, 16, 275, 132, 0x0f172a, 0.82)
+                    .setOrigin(0)
+                    .setScrollFactor(0)
+                    .setStrokeStyle(1.5, 0x334155)
+                    .setDepth(hudDepth);
+
+                this.add.text(28, 22, 'ELLIS (MECÁNICO)', {
+                    fontSize: '14px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#f8fafc'
+                }).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                this.hpText = this.add.text(278, 22, '100 / 100 HP', {
+                    fontSize: '13px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#4ade80'
+                }).setOrigin(1, 0).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                // Barra de Vida (100 HP)
+                this.add.rectangle(28, 42, 250, 16, 0x1e293b, 1).setOrigin(0).setScrollFactor(0).setDepth(hudDepth + 1);
+                this.hpBar = this.add.rectangle(28, 42, 250, 16, 0x22c55e, 1).setOrigin(0).setScrollFactor(0).setDepth(hudDepth + 2);
+
+                // Barra de Estamina debajo de la barra de vida
+                this.add.text(28, 63, 'ESTAMINA', {
+                    fontSize: '11px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#93c5fd'
+                }).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                this.add.rectangle(28, 77, 250, 11, 0x1e293b, 1).setOrigin(0).setScrollFactor(0).setDepth(hudDepth + 1);
+                this.staminaBar = this.add.rectangle(28, 77, 250, 11, 0x3b82f6, 1).setOrigin(0).setScrollFactor(0).setDepth(hudDepth + 2);
+
+                // Munición (máximo 100 balas) y Arma actual en la parte izquierda
+                this.weaponHudText = this.add.text(28, 96, 'ARMA: Pistola 9mm', {
+                    fontSize: '14px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#fbbf24'
+                }).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                this.ammoHudText = this.add.text(28, 116, 'MUNICIÓN: 60 / 100  |  VENDAJES [1]: 2', {
+                    fontSize: '14px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#e2e8f0'
+                }).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                // --- PANEL SUPERIOR DERECHO (LOBO GUARDIÁN Y CLIMA) ---
+                const rightX = this.scale.width - 285;
+                this.rightPanelBg = this.add.rectangle(rightX, 16, 268, 96, 0x0f172a, 0.82)
+                    .setOrigin(0)
+                    .setScrollFactor(0)
+                    .setStrokeStyle(1.5, 0x334155)
+                    .setDepth(hudDepth);
+
+                this.wolfTitleText = this.add.text(rightX + 12, 22, 'LOBO GUARDIÁN', {
+                    fontSize: '14px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#38bdf8'
+                }).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                this.wolfHpText = this.add.text(rightX + 256, 22, '100 / 100 HP', {
+                    fontSize: '13px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#38bdf8'
+                }).setOrigin(1, 0).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                this.wolfBarBg = this.add.rectangle(rightX + 12, 42, 244, 16, 0x1e293b, 1).setOrigin(0).setScrollFactor(0).setDepth(hudDepth + 1);
+                this.wolfHpBar = this.add.rectangle(rightX + 12, 42, 244, 16, 0x0ea5e9, 1).setOrigin(0).setScrollFactor(0).setDepth(hudDepth + 2);
+
+                this.cycleHudText = this.add.text(rightX + 12, 66, 'CLIMA: DÍA 1 (Pocos zombis)', {
+                    fontSize: '13px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#fde047'
+                }).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                this.killsHudText = this.add.text(rightX + 12, 85, 'INFECTADOS ELIMINADOS: 0', {
+                    fontSize: '13px', fontWeight: 'bold', fontFamily: 'Roboto Condensed', color: '#cbd5e1'
+                }).setScrollFactor(0).setDepth(hudDepth + 1);
+
+                // --- BARRA CENTRAL DE CURACIÓN DE 5 SEGUNDOS ---
+                const cx = this.scale.width / 2;
+                this.healBg = this.add.rectangle(cx - 120, 120, 240, 22, 0x090d16, 0.9)
+                    .setOrigin(0)
+                    .setScrollFactor(0)
+                    .setStrokeStyle(1.5, 0x4ade80)
+                    .setDepth(hudDepth + 5)
+                    .setVisible(false);
+
+                this.healFill = this.add.rectangle(cx - 118, 122, 0, 18, 0x22c55e, 1)
+                    .setOrigin(0)
+                    .setScrollFactor(0)
+                    .setDepth(hudDepth + 6)
+                    .setVisible(false);
+
+                this.healLabel = this.add.text(cx, 131, 'CURANDO (+20 HP)...', {
+                    fontSize: '12px', fontWeight: 'bold', color: '#ffffff'
+                }).setOrigin(0.5).setScrollFactor(0).setDepth(hudDepth + 7).setVisible(false);
+
+                // Notificación dinámica
+                this.notifText = this.add.text(cx, 165, '', {
+                    fontSize: '16px',
+                    fontWeight: 'bold',
+                    fontFamily: 'Roboto Condensed',
+                    color: '#fbbf24',
+                    backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                    padding: { x: 12, y: 5 }
+                }).setOrigin(0.5).setScrollFactor(0).setDepth(hudDepth + 8).setAlpha(0);
+            }
+
+            updateHUD() {
+                // Vida de Ellis
+                const hpRatio = this.stats.hp / this.stats.maxHp;
+                this.hpBar.width = 250 * hpRatio;
+                this.hpBar.fillColor = hpRatio > 0.5 ? 0x22c55e : (hpRatio > 0.25 ? 0xeab308 : 0xef4444);
+                this.hpText.setText(`${Math.ceil(this.stats.hp)} / 100 HP`);
+
+                // Estamina
+                const stamRatio = this.stats.stamina / this.stats.maxStamina;
+                this.staminaBar.width = 250 * stamRatio;
+
+                // Arma, Munición (máx 100) y Vendajes
+                this.weaponHudText.setText(`ARMA: ${WEAPONS[this.currentWeaponKey].name}`);
+                this.ammoHudText.setText(`MUNICIÓN: ${this.stats.ammo} / ${this.stats.maxAmmo}  |  VENDAJES [1]: ${this.stats.bandages}`);
+
+                // Vida del Lobo Guardián
+                const wolfRatio = this.stats.wolfHp / this.stats.wolfMaxHp;
+                this.wolfHpBar.width = 244 * wolfRatio;
+                this.wolfHpText.setText(`${Math.ceil(this.stats.wolfHp)} / 100 HP`);
+
+                // Ciclo Día / Noche
+                if (this.stats.isNight) {
+                    this.cycleHudText.setText(`NOCHE ${this.stats.dayCount} (¡HORDA ACTIVA!)`);
+                    this.cycleHudText.setColor('#ef4444');
+                } else {
+                    this.cycleHudText.setText(`DÍA ${this.stats.dayCount} (Pocos zombis)`);
+                    this.cycleHudText.setColor('#fde047');
+                }
+
+                this.killsHudText.setText(`INFECTADOS ELIMINADOS: ${this.stats.kills}`);
+
+                // Barra de curación de 5 segundos
+                if (this.stats.isHealing) {
+                    this.healBg.setVisible(true);
+                    this.healFill.setVisible(true);
+                    this.healLabel.setVisible(true);
+                    const pct = Math.min(1, this.stats.healTimer / this.stats.healDuration);
+                    this.healFill.width = 236 * pct;
+                    const rem = ((this.stats.healDuration - this.stats.healTimer) / 1000).toFixed(1);
+                    this.healLabel.setText(`APLICANDO VENDAJE: ${rem}s (+20 HP)`);
+                } else {
+                    this.healBg.setVisible(false);
+                    this.healFill.setVisible(false);
+                    this.healLabel.setVisible(false);
+                }
+            }
+
+            showFloatingNotification(msg, color = '#fbbf24') {
+                this.notifText.setText(msg);
+                this.notifText.setColor(color);
+                this.notifText.setAlpha(1);
+
+                if (this.notifTween) this.notifTween.stop();
+                this.notifTween = this.tweens.add({
+                    targets: this.notifText,
+                    alpha: 0,
+                    delay: 1800,
+                    duration: 600
+                });
+            }
+
+            triggerGameOver() {
+                this.stats.isGameOver = true;
+                this.physics.pause();
+                document.getElementById('final-stats').innerHTML = `
+                    Infectados eliminados: <strong>${this.stats.kills}</strong><br>
+                    Días sobrevividos en Savannah: <strong>${this.stats.dayCount}</strong>
+                `;
+                document.getElementById('gameover-screen').style.display = 'flex';
+            }
+        }
+
+        /**
+         * INICIALIZACIÓN DE PHASER Y BOTONES DE INTERFAZ
+         */
+        let game = null;
+
+        function launchGame() {
+            sfx.init();
+            document.getElementById('intro-screen').style.display = 'none';
+            document.getElementById('gameover-screen').style.display = 'none';
+
+            if (game) {
+                game.destroy(true);
+            }
+
+            const config = {
+                type: Phaser.AUTO,
+                parent: 'game-container',
+                width: window.innerWidth,
+                height: window.innerHeight,
+                backgroundColor: '#4b5563',
+                physics: {
+                    default: 'arcade',
+                    arcade: {
+                        gravity: { y: 980 },
+                        debug: false
+                    }
+                },
+                scene: [SavannahScene],
+                scale: {
+                    mode: Phaser.Scale.RESIZE,
+                    autoCenter: Phaser.Scale.CENTER_BOTH
+                }
+            };
+
+            game = new Phaser.Game(config);
+        }
+
+        document.getElementById('start-btn').addEventListener('click', launchGame);
+        document.getElementById('restart-btn').addEventListener('click', launchGame);
+    </script>
+</body>
+</html>

@@ -1,0 +1,421 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supervivencia Zombi</title>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+<style>
+* { margin:0; padding:0; }
+body {
+  background:#111;
+  overflow:hidden;
+  font-family:Arial,sans-serif;
+}
+canvas { display:block; }
+#help {
+  position:fixed;
+  bottom:8px;
+  left:10px;
+  color:white;
+  font-size:12px;
+  background:#000a;
+  padding:8px;
+  border-radius:6px;
+  pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<div id="help">
+A/D: Mover | SHIFT: Correr | ESPACIO: Saltar<br>
+J: Golpear | K: Disparar | E: Curarse
+</div>
+
+<script>
+const config = {
+  type: Phaser.AUTO,
+  width: window.innerWidth,
+  height: window.innerHeight,
+  backgroundColor: "#555b5d",
+  physics: {
+    default: "arcade",
+    arcade: { gravity: { y: 650 }, debug: false }
+  },
+  scene: { create, update }
+};
+
+const game = new Phaser.Game(config);
+
+let player, wolf, zombies, bullets, ground;
+let keys, hp = 100, wolfHP = 100;
+let stamina = 100, ammo = 100;
+let bandages = 5;
+let healing = false;
+let night = false;
+let nightTimer = 0;
+let lastShot = 0;
+let lastPunch = 0;
+let hpBar, staminaBar, wolfBar;
+let ammoText, statusText, healText;
+let world;
+let platforms;
+
+function create() {
+  const s = this;
+  world = s;
+
+  s.physics.world.setBounds(0,0,3000,1000);
+  s.cameras.main.setBounds(0,0,3000,1000);
+
+  // Cielo gris
+  s.add.rectangle(1500,300,3000,1000,0x777b7b);
+
+  // Ciudad abandonada
+  for(let i=0;i<25;i++) {
+    let x=i*140;
+    let h=Phaser.Math.Between(150,380);
+
+    s.add.rectangle(x+60,650-h/2,120,h,
+      Phaser.Math.RND.pick([0x343b3c,0x464747,0x292e30]))
+      .setStrokeStyle(3,0x222222);
+
+    for(let j=0;j<4;j++) {
+      s.add.rectangle(x+25+j*27,650-h+45,15,25,0x17252a);
+    }
+
+    if(i%4===0) {
+      s.add.rectangle(x+60,650-h+15,50,10,0xff4b16);
+      s.add.circle(x+60,650-h+5,25,0xff5a16,0.2);
+    }
+  }
+
+  // Suelo y calles
+  ground=s.add.rectangle(1500,750,3000,500,0x353838);
+  s.physics.add.existing(ground,true);
+
+  // Coches destruidos y plataformas
+  platforms=s.physics.add.staticGroup();
+
+  for(let i=0;i<18;i++) {
+    let x=100+i*165;
+    let car=s.add.rectangle(x,700,95,45,0x38413d);
+    car.setStrokeStyle(3,0x171717);
+    s.add.rectangle(x-20,685,20,15,0x181d20);
+    s.add.rectangle(x+20,685,20,15,0x181d20);
+    s.add.rectangle(x,670,35,12,0x222a2d);
+    s.add.rectangle(x+30,675,15,8,0x777777);
+
+    let platform=s.add.rectangle(x,660,95,15,0x555b51);
+    s.physics.add.existing(platform,true);
+    platforms.add(platform);
+  }
+
+  s.physics.add.existing(ground,true);
+
+  // Escaleras
+  for(let x=350;x<2700;x+=500) {
+    s.add.rectangle(x,650,8,150,0x9a7951);
+    s.add.rectangle(x+30,650,8,150,0x9a7951);
+    for(let y=590;y<730;y+=20) {
+      s.add.rectangle(x+15,y,38,5,0xb28c59);
+    }
+  }
+
+  // Personaje
+  player=s.add.container(200,600);
+
+  let body=s.add.rectangle(0,0,30,45,0xffffff);
+  let head=s.add.circle(0,-33,13,0xf0c9a7);
+  let pants=s.add.rectangle(0,34,28,28,0x174e9c);
+  let cap=s.add.rectangle(0,-48,30,8,0x222222);
+  let shoes=s.add.rectangle(0,52,30,9,0x080808);
+
+  player.add([body,head,pants,cap,shoes]);
+  s.physics.add.existing(player);
+  player.body.setSize(30,90);
+  player.body.setCollideWorldBounds(true);
+  player.body.setGravityY(650);
+
+  s.physics.add.collider(player,ground);
+  s.physics.add.collider(player,platforms);
+
+  // Lobo guardián
+  wolf=s.add.container(120,600);
+  let wolfBody=s.add.ellipse(0,0,55,32,0xeeeeee);
+  let wolfHead=s.add.circle(25,-10,15,0x111111);
+  let wolfEar=s.add.triangle(15,-28,0,15,12,0,25,15,0x111111);
+  let wolfEye=s.add.circle(30,-13,4,0x19aaff);
+  let wolfTail=s.add.ellipse(-30,-7,25,9,0x111111);
+  wolf.add([wolfBody,wolfHead,wolfEar,wolfEye,wolfTail]);
+
+  s.physics.add.existing(wolf);
+  wolf.body.setSize(60,35);
+  wolf.body.setCollideWorldBounds(true);
+  wolf.body.setGravityY(650);
+  s.physics.add.collider(wolf,ground);
+  s.physics.add.collider(wolf,platforms);
+
+  zombies=s.physics.add.group();
+  bullets=s.physics.add.group();
+
+  keys=s.input.keyboard.addKeys({
+    left:'A',right:'D',jump:'SPACE',
+    run:'SHIFT',punch:'J',shoot:'K',
+    heal:'E',up:'W',down:'S'
+  });
+
+  // Interfaz
+  hpBar=s.add.graphics().setScrollFactor(0);
+  staminaBar=s.add.graphics().setScrollFactor(0);
+  wolfBar=s.add.graphics().setScrollFactor(0);
+
+  s.add.text(20,15,'SUPERVIVIENTE',{
+    fontSize:'16px',color:'#fff',fontStyle:'bold'
+  }).setScrollFactor(0);
+
+  ammoText=s.add.text(20,125,'BALAS: 100 / 100',{
+    fontSize:'17px',color:'#ffdf55'
+  }).setScrollFactor(0);
+
+  healText=s.add.text(20,150,'VENDAS: 5',{
+    fontSize:'15px',color:'#fff'
+  }).setScrollFactor(0);
+
+  statusText=s.add.text(20,180,'DÍA',{
+    fontSize:'16px',color:'#fff'
+  }).setScrollFactor(0);
+
+  s.cameras.main.startFollow(player,true,0.08,0.08);
+  s.cameras.main.setZoom(1);
+
+  s.time.addEvent({
+    delay:3000,
+    loop:true,
+    callback:()=>spawnZombie(s)
+  });
+}
+
+function spawnZombie(s) {
+  if(!night) return;
+
+  let x=player.x+Phaser.Math.Between(-650,650);
+  x=Phaser.Math.Clamp(x,30,2950);
+
+  let z=s.add.container(x,600);
+  let body=s.add.rectangle(0,0,28,48,0x526b4c);
+  let head=s.add.circle(0,-32,13,0x73815c);
+  let eyes=s.add.rectangle(0,-34,12,4,0xff2222);
+  z.add([body,head,eyes]);
+
+  s.physics.add.existing(z);
+  z.body.setSize(30,85);
+  z.body.setGravityY(650);
+  z.body.setCollideWorldBounds(true);
+
+  s.physics.add.collider(z,ground);
+  s.physics.add.collider(z,platforms);
+  zombies.add(z);
+}
+
+function update(time,delta) {
+  const s=this;
+
+  // Ciclo día y noche
+  nightTimer+=delta;
+  if(nightTimer>20000) {
+    night=!night;
+    nightTimer=0;
+  }
+
+  s.cameras.main.setBackgroundColor(night?0x252d38:0x777b7b);
+  statusText.setText(night?'NOCHE - ¡CUIDADO!':'DÍA');
+
+  // Movimiento
+  let speed=keys.run.isDown && stamina>0 ? 250:140;
+
+  if(keys.left.isDown) {
+    player.body.setVelocityX(-speed);
+    player.setScale(-1,1);
+  } else if(keys.right.isDown) {
+    player.body.setVelocityX(speed);
+    player.setScale(1,1);
+  } else {
+    player.body.setVelocityX(0);
+  }
+
+  if(keys.run.isDown && player.body.velocity.x!==0) {
+    stamina=Math.max(0,stamina-0.6);
+  } else {
+    stamina=Math.min(100,stamina+0.3);
+  }
+
+  if(keys.jump.isDown && player.body.blocked.down) {
+    player.body.setVelocityY(-380);
+  }
+
+  // Trepar escaleras
+  if((keys.up.isDown || keys.down.isDown) &&
+    Math.abs(player.body.velocity.x)<200) {
+    let ladderX=[350,850,1350,1850,2350,2850]
+      .find(x=>Math.abs(player.x-x)<40);
+
+    if(ladderX!==undefined) {
+      player.body.setVelocityY(keys.up.isDown?-180:180);
+    }
+  }
+
+  // Lobo sigue al jugador
+  let distance=player.x-wolf.x;
+  if(Math.abs(distance)>65) {
+    wolf.body.setVelocityX(Math.sign(distance)*130);
+    wolf.setScale(distance<0?-1:1,1);
+  } else {
+    wolf.body.setVelocityX(0);
+  }
+
+  // Golpe
+  if(Phaser.Input.Keyboard.JustDown(keys.punch) &&
+     time-lastPunch>600) {
+    lastPunch=time;
+
+    zombies.getChildren().forEach(z=>{
+      if(Phaser.Math.Distance.Between(
+        player.x,player.y,z.x,z.y)<65) {
+        damageZombie(z,30);
+      }
+    });
+  }
+
+  // Disparar
+  if(Phaser.Input.Keyboard.JustDown(keys.shoot) &&
+     time-lastShot>250 && ammo>0) {
+    lastShot=time;
+    ammo--;
+
+    let direction=player.scaleX;
+    let bullet=s.add.circle(
+      player.x+direction*30,player.y,6,0xffcc33
+    );
+
+    s.physics.add.existing(bullet);
+    bullet.body.setAllowGravity(false);
+    bullet.body.setVelocityX(direction*600);
+    bullets.add(bullet);
+
+    s.time.delayedCall(1200,()=>bullet.destroy());
+  }
+
+  // Balas golpean zombis
+  zombies.getChildren().forEach(z=>{
+    bullets.getChildren().forEach(b=>{
+      if(b.active && z.active &&
+        Phaser.Math.Distance.Between(b.x,b.y,z.x,z.y)<30) {
+        damageZombie(z,50);
+        b.destroy();
+      }
+    });
+  });
+
+  // Zombis persiguen al jugador
+  zombies.getChildren().forEach(z=>{
+    let d=player.x-z.x;
+
+    if(Math.abs(d)>28) {
+      z.body.setVelocityX(Math.sign(d)*65);
+    } else {
+      z.body.setVelocityX(0);
+    }
+
+    if(Phaser.Math.Distance.Between(
+      player.x,player.y,z.x,z.y)<38) {
+      if(!z.lastAttack || time-z.lastAttack>1000) {
+        hp=Math.max(0,hp-5);
+        z.lastAttack=time;
+      }
+    }
+
+    // Los zombis también atacan al lobo
+    if(Phaser.Math.Distance.Between(
+      wolf.x,wolf.y,z.x,z.y)<45) {
+      if(!z.lastWolfAttack || time-z.lastWolfAttack>1200) {
+        wolfHP=Math.max(0,wolfHP-5);
+        z.lastWolfAttack=time;
+      }
+    }
+  });
+
+  // Lobo protege atacando zombis cercanos
+  if(time%700<delta) {
+    zombies.getChildren().forEach(z=>{
+      if(Phaser.Math.Distance.Between(
+        wolf.x,wolf.y,z.x,z.y)<75) {
+        damageZombie(z,25);
+      }
+    });
+  }
+
+  // Curación: 5 segundos
+  if(Phaser.Input.Keyboard.JustDown(keys.heal) &&
+     !healing && bandages>0 && hp<100) {
+    healing=true;
+    bandages--;
+    healText.setText('CURÁNDOTE... 5 SEGUNDOS');
+
+    s.time.delayedCall(5000,()=>{
+      hp=Math.min(100,hp+20);
+      healing=false;
+      healText.setText('VENDAS: '+bandages);
+    });
+  }
+
+  // UI
+  hpBar.clear();
+  hpBar.fillStyle(0x222222);
+  hpBar.fillRect(20,40,200,17);
+  hpBar.fillStyle(0xe52b2b);
+  hpBar.fillRect(20,40,200*hp/100,17);
+
+  staminaBar.clear();
+  staminaBar.fillStyle(0x222222);
+  staminaBar.fillRect(20,75,200,13);
+  staminaBar.fillStyle(0x35ceef);
+  staminaBar.fillRect(20,75,200*stamina/100,13);
+
+  wolfBar.clear();
+  wolfBar.fillStyle(0x222222);
+  wolfBar.fillRect(s.scale.width-220,25,190,17);
+  wolfBar.fillStyle(0x40b8ed);
+  wolfBar.fillRect(s.scale.width-220,25,190*wolfHP/100,17);
+
+  ammoText.setText('BALAS: '+ammo+' / 100');
+  healText.setText(healing?'CURÁNDOTE...': 'VENDAS: '+bandages);
+
+  // Reinicio si muere el jugador
+  if(hp<=0) {
+    s.add.text(s.cameras.main.scrollX+250,300,
+      'HAS MUERTO',{
+      fontSize:'50px',color:'#ff3333'
+    }).setScrollFactor(0);
+    s.scene.pause();
+  }
+
+  if(wolfHP<=0) {
+    wolf.setAlpha(0.3);
+  }
+}
+
+function damageZombie(z,damage) {
+  if(!z.active) return;
+  z.health=(z.health??100)-damage;
+  if(z.health<=0) z.destroy();
+}
+
+window.addEventListener('resize',()=>{
+  game.scale.resize(window.innerWidth,window.innerHeight);
+});
+</script>
+</body>
+</html>

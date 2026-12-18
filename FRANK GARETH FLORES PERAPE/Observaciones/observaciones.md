@@ -1,0 +1,1 @@
+El juego esta muy bien estructurado solo que los zombies se amontonan por todos lados y es muy dificil evadirlos, mis sugerencias son que los zombies vengan en mas poca cantidad que el salto este mejorado y que no sea un salto tan desparejo y que las escaleras sean mejor estructuradas.

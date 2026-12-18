@@ -1,0 +1,1 @@
+una ciudad abandonada donde el clima es de color gris, hay muchos autos destruidos y con las ventanas rotas cubiertos de musgo, los edificios y casas en llamas algunas destruidas y las calles llenas de un poco de sangre y cadaveres, que los edificios cada que escales no veas a los zombis

@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>El Último Hombre en Pie - Left 4 Dead 2 (2D Edition)</title>
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            background-color: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        #game-container {
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.9);
+            border: 2px solid #333;
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <script>
+        // =========================================================================
+        // ESCENA 1: HISTORIA E INTRODUCCIÓN (SAVANNAH, GEORGIA)
+        // =========================================================================
+        class IntroScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'IntroScene' });
+            }
+
+            create() {
+                const width = this.cameras.main.width;
+                const height = this.cameras.main.height;
+
+                // Fondo oscuro apocalíptico
+                this.add.rectangle(width / 2, height / 2, width, height, 0x16181a);
+
+                // Título
+                this.add.text(width / 2, 70, 'EL ÚLTIMO HOMBRE EN PIE', {
+                    fontSize: '44px',
+                    fontFamily: 'Impact, Arial Black, sans-serif',
+                    fill: '#b71c1c',
+                    stroke: '#000000',
+                    strokeThickness: 6
+                }).setOrigin(0.5);
+
+                this.add.text(width / 2, 115, 'SAVANNAH, GEORGIA - BROTE INICIAL', {
+                    fontSize: '18px',
+                    fill: '#9e9e9e',
+                    letterSpacing: 3
+                }).setOrigin(0.5);
+
+                // Historia de Ellis
+                const storyText = [
+                    "Ellis era un joven mecánico que vivía en Savannah, Georgia.",
+                    "Trabajaba reparando automóviles y pasaba gran parte de su tiempo con sus amigos.",
+                    "Le gustaban los coches, las motocicletas, las herramientas y las aventuras.",
+                    "Era una persona bastante sociable y siempre encontraba motivos para divertirse.",
+                    "",
+                    "Cuando el virus empezó a propagarse, Savannah se convirtió en un lugar peligroso.",
+                    "Las calles se llenaron de infectados y la sociedad comenzó a colapsar.",
+                    "",
+                    "Ellis consiguió sobrevivir al desastre, utilizando sus conocimientos de mecánica",
+                    "y aprendiendo a defenderse de los infectados junto a su fiel lobo."
+                ].join('\n');
+
+                this.add.text(width / 2, 280, storyText, {
+                    fontSize: '17px',
+                    fill: '#e0e0e0',
+                    align: 'center',
+                    lineSpacing: 6
+                }).setOrigin(0.5);
+
+                // Controles resumidos
+                const controlsBox = this.add.rectangle(width / 2, 470, 820, 120, 0x212426).setStrokeStyle(1, 0x444444);
+                const controlsText = [
+                    "CONTROLES: [A/D] Moverse  |  [SHIFT] Correr  |  [ESPACIO] Saltar / Trepar Edificios / Soltar Jockey",
+                    "[CLIC IZQ] Disparar  |  [CLIC DER] Golpe Cuerpo a Cuerpo  |  [E] Recoger Objetos / Armas",
+                    "[1] Curarse con Vendaje (2 seg)  |  [Q] Curar al Lobo  |  [3] Usar Hueso para Llamar Lobo"
+                ].join('\n');
+
+                this.add.text(width / 2, 470, controlsText, {
+                    fontSize: '14px',
+                    fill: '#ffd54f',
+                    align: 'center',
+                    lineSpacing: 8
+                }).setOrigin(0.5);
+
+                // Botón Jugar
+                const playBtn = this.add.rectangle(width / 2, 575, 280, 55, 0x8e0000)
+                    .setInteractive({ useHandCursor: true })
+                    .setStrokeStyle(2, 0xffffff);
+
+                const playText = this.add.text(width / 2, 575, 'SOBREVIVIR AHORA', {
+                    fontSize: '22px',
+                    fontWeight: 'bold',
+                    fill: '#ffffff'
+                }).setOrigin(0.5);
+
+                playBtn.on('pointerover', () => playBtn.setFillStyle(0xc62828));
+                playBtn.on('pointerout', () => playBtn.setFillStyle(0x8e0000));
+                playBtn.on('pointerdown', () => {
+                    this.scene.start('GameScene');
+                });
+            }
+        }
+
+        // =========================================================================
+        // ESCENA 2: JUEGO PRINCIPAL
+        // =========================================================================
+        class GameScene extends Phaser.Scene {
+            constructor() {
+                super({ key: 'GameScene' });
+            }
+
+            preload() {
+                this.generateProceduralTextures();
+            }
+
+            // Generación de sprites y entorno en código para un solo archivo sin dependencias externas
+            generateProceduralTextures() {
+                let g = this.make.graphics({ x: 0, y: 0, add: false });
+
+                // 1. PERSONAJE PRINCIPAL: ELLIS (Piel blanca, pelo negro, gorra, polera blanca, pantalón azul, tenis negros)
+                g.clear();
+                // Piernas (pantalón azul)
+                g.fillStyle(0x1565c0);
+                g.fillRect(10, 34, 8, 18);
+                g.fillRect(22, 34, 8, 18);
+                // Tenis negros
+                g.fillStyle(0x111111);
+                g.fillRect(9, 52, 10, 6);
+                g.fillRect(21, 52, 10, 6);
+                // Torso (polera blanca)
+                g.fillStyle(0xf5f5f5);
+                g.fillRect(8, 16, 24, 20);
+                // Brazos (piel blanca)
+                g.fillStyle(0xffccbc);
+                g.fillRect(4, 18, 5, 14);
+                g.fillRect(31, 18, 5, 14);
+                // Cabeza (piel blanca)
+                g.fillStyle(0xffccbc);
+                g.fillRect(12, 4, 16, 13);
+                // Pelo negro
+                g.fillStyle(0x1a1a1a);
+                g.fillRect(11, 4, 4, 8);
+                // Gorra azul y blanca (estilo Ellis)
+                g.fillStyle(0x0d47a1);
+                g.fillRect(11, 1, 18, 5);
+                g.fillStyle(0xffffff);
+                g.fillRect(16, 1, 10, 4);
+                g.fillStyle(0x0d47a1);
+                g.fillRect(24, 4, 9, 2); // Visera
+                // Ojo
+                g.fillStyle(0x000000);
+                g.fillRect(23, 8, 2, 2);
+                g.generateTexture('ellis', 40, 58);
+
+                // 2. LOBO GUARDIÁN (Pelo negro y blanco, ojos azules)
+                g.clear();
+                // Cuerpo negro
+                g.fillStyle(0x212121);
+                g.fillRect(8, 14, 34, 16);
+                // Pecho y vientre blanco
+                g.fillStyle(0xeeeeee);
+                g.fillRect(26, 18, 16, 12);
+                // Cola
+                g.fillStyle(0x212121);
+                g.fillRect(0, 12, 10, 6);
+                g.fillStyle(0xffffff);
+                g.fillRect(0, 15, 4, 3);
+                // Patas
+                g.fillStyle(0x1a1a1a);
+                g.fillRect(10, 30, 5, 10);
+                g.fillRect(34, 30, 5, 10);
+                g.fillStyle(0xffffff);
+                g.fillRect(10, 37, 5, 3);
+                g.fillRect(34, 37, 5, 3);
+                // Cabeza
+                g.fillStyle(0x212121);
+                g.fillRect(36, 6, 14, 13);
+                // Hocico blanco
+                g.fillStyle(0xffffff);
+                g.fillRect(46, 12, 8, 7);
+                // Orejas
+                g.fillStyle(0x111111);
+                g.fillTriangle(37, 6, 40, 0, 43, 6);
+                // Ojo Azul Brillante
+                g.fillStyle(0x00e5ff);
+                g.fillRect(44, 9, 3, 3);
+                g.generateTexture('wolf', 56, 40);
+
+                // 3. ZOMBI COMÚN
+                g.clear();
+                g.fillStyle(0x4e5d52); // Piel verdosa grisácea
+                g.fillRect(12, 4, 16, 13);
+                g.fillStyle(0x5d4037); // Ropa sucia
+                g.fillRect(8, 17, 24, 20);
+                g.fillStyle(0x8e0000); // Sangre
+                g.fillRect(14, 20, 8, 6);
+                g.fillStyle(0x37474f); // Pantalón
+                g.fillRect(10, 37, 8, 19);
+                g.fillRect(22, 37, 8, 19);
+                g.fillStyle(0x4e5d52); // Brazos extendidos
+                g.fillRect(24, 18, 16, 5);
+                g.generateTexture('zombie_common', 42, 56);
+
+                // 4. INFECTADOS ESPECIALES
+                // Smoker (Alto, lengua larga, humo verde)
+                g.clear();
+                g.fillStyle(0x2e7d32);
+                g.fillRect(10, 2, 18, 14);
+                g.fillStyle(0x1b5e20);
+                g.fillRect(8, 16, 22, 26);
+                g.fillStyle(0x263238);
+                g.fillRect(10, 42, 18, 22);
+                g.fillStyle(0xe91e63); // Lengua
+                g.fillRect(26, 10, 12, 4);
+                g.generateTexture('smoker', 40, 64);
+
+                // Hunter (Sudadera azul oscuro, agachado)
+                g.clear();
+                g.fillStyle(0x1a237e);
+                g.fillRect(6, 10, 28, 22);
+                g.fillRect(10, 2, 18, 12);
+                g.fillStyle(0x212121);
+                g.fillRect(8, 32, 24, 14);
+                g.fillStyle(0xb71c1c); // Garras con sangre
+                g.fillRect(30, 18, 8, 6);
+                g.generateTexture('hunter', 40, 46);
+
+                // Boomer (Gordo, pústulas verdes)
+                g.clear();
+                g.fillStyle(0x7cb342);
+                g.fillCircle(26, 30, 22);
+                g.fillRect(16, 4, 20, 14);
+                g.fillRect(14, 46, 10, 12);
+                g.fillRect(28, 46, 10, 12);
+                g.fillStyle(0xcddc39);
+                g.fillCircle(20, 26, 4);
+                g.fillCircle(32, 34, 5);
+                g.generateTexture('boomer', 52, 58);
+
+                // Charger (Un brazo gigante, overol)
+                g.clear();
+                g.fillStyle(0x455a64);
+                g.fillRect(10, 14, 34, 28);
+                g.fillStyle(0xd7ccc8);
+                g.fillRect(16, 2, 18, 14);
+                g.fillRect(36, 12, 18, 34); // Brazo gigante
+                g.fillStyle(0x263238);
+                g.fillRect(12, 42, 26, 18);
+                g.generateTexture('charger', 56, 60);
+
+                // Jockey (Pequeño, jorobado)
+                g.clear();
+                g.fillStyle(0xd7ccc8);
+                g.fillRect(8, 8, 22, 16);
+                g.fillStyle(0x8d6e63);
+                g.fillRect(6, 22, 24, 14);
+                g.fillStyle(0xb71c1c);
+                g.fillRect(22, 12, 6, 4);
+                g.generateTexture('jockey', 34, 36);
+
+                // Spitter (Cuello largo, ácido verde neón)
+                g.clear();
+                g.fillStyle(0x9ccc65);
+                g.fillRect(14, 2, 14, 18);
+                g.fillStyle(0xf06292);
+                g.fillRect(10, 20, 22, 20);
+                g.fillStyle(0x76ff03); // Ácido en la boca
+                g.fillRect(22, 10, 10, 8);
+                g.fillStyle(0x33691e);
+                g.fillRect(12, 40, 18, 18);
+                g.generateTexture('spitter', 40, 58);
+
+                // Witch (Pelo largo rubio/blanco, garras rojas, vestimenta rasgada)
+                g.clear();
+                g.fillStyle(0xf5f5f5); // Pelo largo
+                g.fillRect(10, 4, 20, 26);
+                g.fillStyle(0xffcdd2); // Piel pálida
+                g.fillRect(14, 6, 12, 12);
+                g.fillStyle(0x212121); // Ropa oscura
+                g.fillRect(12, 18, 16, 22);
+                g.fillStyle(0xd50000); // Garras largas sangrientas
+                g.fillRect(24, 24, 14, 4);
+                g.fillRect(24, 30, 14, 4);
+                g.fillStyle(0xffcdd2);
+                g.fillRect(13, 40, 6, 16);
+                g.fillRect(21, 40, 6, 16);
+                g.generateTexture('witch', 42, 56);
+
+                // Tank (Enorme, musculoso, masa gris/rosada)
+                g.clear();
+                g.fillStyle(0x8d6e63);
+                g.fillRect(10, 12, 60, 46);
+                g.fillRect(24, 2, 32, 16);
+                g.fillRect(0, 16, 16, 44);
+                g.fillRect(64, 16, 16, 44);
+                g.fillStyle(0x263238);
+                g.fillRect(16, 58, 48, 22);
+                g.generateTexture('tank', 80, 80);
+
+                // 5. ENTORNO: AUTO DESTRUIDO CON VENTANAS ROTAS Y MUSGO
+                g.clear();
+                // Chasis oxidado
+                g.fillStyle(0x455a64);
+                g.fillRect(10, 25, 120, 28);
+                g.fillRect(30, 8, 70, 20);
+                // Ventanas rotas (huecos oscuros con picos de vidrio)
+                g.fillStyle(0x111111);
+                g.fillRect(36, 12, 26, 13);
+                g.fillRect(68, 12, 26, 13);
+                g.fillStyle(0x80deea);
+                g.fillTriangle(36, 25, 42, 18, 46, 25);
+                g.fillTriangle(86, 12, 94, 12, 94, 20);
+                // Ruedas pinchadas
+                g.fillStyle(0x1a1a1a);
+                g.fillCircle(32, 53, 12);
+                g.fillCircle(108, 53, 12);
+                // Musgo verde cubriendo el auto
+                g.fillStyle(0x33691e);
+                g.fillRect(12, 23, 35, 6);
+                g.fillRect(45, 6, 40, 5);
+                g.fillRect(85, 24, 42, 7);
+                g.fillCircle(20, 40, 8);
+                g.fillCircle(95, 38, 10);
+                g.generateTexture('wrecked_car', 140, 66);
+
+                // 6. PROYECTILES Y EFECTOS
+                g.clear();
+                g.fillStyle(0xffeb3b);
+                g.fillRect(0, 0, 10, 4);
+                g.generateTexture('bullet', 10, 4);
+
+                g.clear();
+                g.fillStyle(0x757575);
+                g.fillCircle(12, 12, 12);
+                g.generateTexture('rock', 24, 24);
+
+                g.clear();
+                g.fillStyle(0x76ff03, 0.7);
+                g.fillRect(0, 0, 90, 10);
+                g.generateTexture('acid_pool', 90, 10);
+
+                // 7. OBJETOS RECOLECTABLES EN EL SUELO
+                const items = [
+                    { key: 'item_bandage', color: 0xffffff, accent: 0xd50000 },
+                    { key: 'item_pistol', color: 0x424242, accent: 0x9e9e9e },
+                    { key: 'item_ak47', color: 0x5d4037, accent: 0x212121 },
+                    { key: 'item_shotgun', color: 0x3e2723, accent: 0x616161 },
+                    { key: 'item_scar', color: 0xc2b280, accent: 0x212121 },
+                    { key: 'item_bone', color: 0xf5f5f5, accent: 0xe0e0e0 },
+                    { key: 'item_axe', color: 0x795548, accent: 0xb0bec5 },
+                    { key: 'item_sword', color: 0xcfd8dc, accent: 0xffd54f },
+                    { key: 'item_baton', color: 0x111111, accent: 0x424242 }
+                ];
+                items.forEach(it => {
+                    g.clear();
+                    g.fillStyle(it.color);
+                    g.fillRect(2, 6, 24, 10);
+                    g.fillStyle(it.accent);
+                    g.fillRect(8, 8, 12, 6);
+                    g.generateTexture(it.key, 28, 22);
+                });
+            }
+
+            create() {
+                this.worldWidth = 4800;
+                this.worldHeight = 650;
+                this.physics.world.setBounds(0, 0, this.worldWidth, this.worldHeight);
+                this.physics.world.gravity.y = 950;
+
+                // Desactivar menú contextual en clic derecho
+                this.input.mouse.disableContextMenu();
+
+                // Variables de Estado del Jugador (Ellis)
+                this.playerStats = {
+                    hp: 100,
+                    maxHp: 100,
+                    stamina: 100,
+                    maxStamina: 100,
+                    ammo: 100,
+                    maxAmmo: 100,
+                    bandages: 1,
+                    bones: 1,
+                    weapon: 'pistol', // Se asigna aleatoria abajo
+                    meleeWeapon: 'Llave Inglesa',
+                    meleeDamage: 25,
+                    isHealing: false,
+                    stunTimer: 0,
+                    jockeyAttached: null,
+                    smokerGrabbedBy: null,
+                    onRoof: false,
+                    roofTimer: 0
+                };
+
+                // Arma inicial aleatoria: pistola, ak-47, escopeta o scar
+                const startWeapons = ['pistol', 'ak47', 'shotgun', 'scar'];
+                this.playerStats.weapon = Phaser.Utils.Array.GetRandom(startWeapons);
+
+                // Ciclo Día / Noche
+                this.isNight = false;
+                this.dayNightTimer = 0;
+                this.dayDuration = 35000; // 35 segundos día, 35 segundos noche
+
+                // Crear entorno gris apocalíptico, sangre, cadáveres, autos con musgo y edificios
+                this.createEnvironment();
+
+                // Grupos Físicos
+                this.bullets = this.physics.add.group({ allowGravity: false });
+                this.zombies = this.physics.add.group();
+                this.wolves = this.physics.add.group();
+                this.items = this.physics.add.group();
+                this.hazards = this.physics.add.group(); // Piedras, autos lanzados, charcos ácido
+
+                // Crear a Ellis
+                this.player = this.physics.add.sprite(200, 480, 'ellis');
+                this.player.setCollideWorldBounds(true);
+                this.player.body.setSize(28, 54);
+                this.player.facing = 1;
+
+                // Crear Lobo Guardián Inicial
+                this.spawnWolf(140, 500);
+
+                // Generar objetos por toda la ciudad
+                this.populateWorldItems();
+
+                // Colisiones principales
+                // Suelo base: ni jugador, ni lobos, ni zombis se caen
+                this.physics.add.collider(this.player, this.ground);
+                this.physics.add.collider(this.zombies, this.ground);
+                this.physics.add.collider(this.wolves, this.ground);
+                this.physics.add.collider(this.items, this.ground);
+                this.physics.add.collider(this.hazards, this.ground, this.onHazardHitGround, null, this);
+
+                // Plataformas de autos (todos pueden subir o chocar)
+                this.physics.add.collider(this.player, this.carPlatforms);
+                this.physics.add.collider(this.zombies, this.carPlatforms);
+                this.physics.add.collider(this.wolves, this.carPlatforms);
+
+                // TECHOS DE EDIFICIOS: ¡SOLO EL JUGADOR PUEDE PARARSE EN ELLOS!
+                // Los zombis NO tienen colisión con roofPlatforms, por lo tanto NO pueden subir y rodean el edificio abajo.
+                this.physics.add.collider(this.player, this.roofPlatforms, () => {
+                    if (this.player.body.touching.down) {
+                        this.playerStats.onRoof = true;
+                    }
+                });
+
+                // Balas contra zombis
+                this.physics.add.overlap(this.bullets, this.zombies, this.onBulletHitZombie, null, this);
+
+                // Peligros (piedras, autos lanzados, ácido) contra jugador
+                this.physics.add.overlap(this.player, this.hazards, this.onHazardHitPlayer, null, this);
+
+                // Cámara siguiendo a Ellis
+                this.cameras.main.setBounds(0, 0, this.worldWidth, this.worldHeight);
+                this.cameras.main.startFollow(this.player, true, 0.08, 0.08);
+
+                // Controles
+                this.keys = this.input.keyboard.addKeys({
+                    left: Phaser.Input.Keyboard.KeyCodes.A,
+                    right: Phaser.Input.Keyboard.KeyCodes.D,
+                    jump: Phaser.Input.Keyboard.KeyCodes.SPACE,
+                    sprint: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+                    interact: Phaser.Input.Keyboard.KeyCodes.E,
+                    healSelf: Phaser.Input.Keyboard.KeyCodes.ONE,
+                    healWolf: Phaser.Input.Keyboard.KeyCodes.Q,
+                    callWolf: Phaser.Input.Keyboard.KeyCodes.THREE
+                });
+
+                // Clic izquierdo (disparar) y Clic derecho (golpe cuerpo a cuerpo)
+                this.input.on('pointerdown', (pointer) => {
+                    if (pointer.leftButtonDown()) {
+                        this.shootWeapon(pointer);
+                    } else if (pointer.rightButtonDown()) {
+                        this.meleeAttack();
+                    }
+                });
+
+                // Overlay de clima gris y noche
+                this.nightOverlay = this.add.rectangle(0, 0, 1000, 650, 0x050814, 0)
+                    .setOrigin(0, 0)
+                    .setScrollFactor(0)
+                    .setDepth(50);
+
+                // Interfaz de Usuario (HUD)
+                this.createHUD();
+
+                // Oleada inicial de zombis
+                this.spawnTimer = this.time.addEvent({
+                    delay: 3500,
+                    callback: this.spawnZombieWave,
+                    callbackScope: this,
+                    loop: true
+                });
+                this.spawnZombieWave();
+            }
+
+            createEnvironment() {
+                // Cielo gris apocalíptico
+                this.skyBg = this.add.rectangle(0, 0, this.worldWidth, this.worldHeight, 0x60666b).setOrigin(0, 0);
+
+                // Siluetas de ciudad lejana y humo
+                for (let x = 0; x < this.worldWidth; x += 260) {
+                    let h = Phaser.Math.Between(220, 420);
+                    this.add.rectangle(x + 100, this.worldHeight - 80 - h / 2, 180, h, 0x454a4f);
+                }
+
+                // Suelo sólido de asfalto
+                this.ground = this.physics.add.staticGroup();
+                let road = this.add.rectangle(this.worldWidth / 2, this.worldHeight - 40, this.worldWidth, 80, 0x26292c);
+                this.physics.add.existing(road, true);
+                this.ground.add(road);
+
+                // Líneas de carretera, sangre y cadáveres en las calles
+                for (let x = 40; x < this.worldWidth; x += 140) {
+                    this.add.rectangle(x, this.worldHeight - 40, 60, 6, 0x757575);
+                    if (Math.random() > 0.35) {
+                        // Charcos de sangre en la calle
+                        this.add.ellipse(x + 30, this.worldHeight - 76, Phaser.Math.Between(35, 80), 10, 0x7f0000, 0.85);
+                    }
+                    if (Math.random() > 0.65) {
+                        // Cadáveres en el suelo
+                        this.add.rectangle(x + 50, this.worldHeight - 83, 46, 10, 0x3e2723);
+                        this.add.circle(x + 75, this.worldHeight - 84, 6, 0x5d6d61);
+                        this.add.ellipse(x + 60, this.worldHeight - 78, 55, 8, 0x6a0000);
+                    }
+                }
+
+                // Grupos de plataformas
+                this.carPlatforms = this.physics.add.staticGroup();
+                this.roofPlatforms = this.physics.add.staticGroup();
+                this.buildings = [];
+
+                // Construir Edificios y Casas (algunos en llamas, algunos destruidos)
+                const buildingPositions = [550, 1300, 2100, 2950, 3800, 4400];
+                buildingPositions.forEach((bx, index) => {
+                    let bWidth = 240;
+                    let bHeight = Phaser.Math.Between(210, 260);
+                    let by = this.worldHeight - 80 - bHeight / 2;
+                    let isDestroyed = index % 3 === 1;
+                    let isOnFire = index % 2 === 0;
+
+                    // Fachada del edificio
+                    let wall = this.add.rectangle(bx, by, bWidth, bHeight, isDestroyed ? 0x373a3d : 0x4e4a47)
+                        .setStrokeStyle(2, 0x222222);
+
+                    // Ventanas y escaleras laterales para trepar
+                    for (let wy = by - bHeight / 2 + 35; wy < this.worldHeight - 120; wy += 55) {
+                        this.add.rectangle(bx - 55, wy, 36, 36, 0x1c1e20);
+                        this.add.rectangle(bx + 55, wy, 36, 36, 0x1c1e20);
+                    }
+
+                    // Escalera visual en el costado izquierdo
+                    this.add.rectangle(bx - bWidth / 2 - 8, by, 10, bHeight, 0x78909c);
+                    for (let ly = by - bHeight / 2 + 10; ly < this.worldHeight - 85; ly += 22) {
+                        this.add.rectangle(bx - bWidth / 2 - 8, ly, 16, 3, 0xb0bec5);
+                    }
+
+                    // Si está en llamas, añadir fuego animado
+                    if (isOnFire) {
+                        let fire1 = this.add.triangle(bx - 40, by - 20, 0, 40, 20, 0, 40, 40, 0xff5722);
+                        let fire2 = this.add.triangle(bx + 30, by + 30, 0, 35, 18, 0, 35, 35, 0xff9800);
+                        this.tweens.add({
+                            targets: [fire1, fire2],
+                            scaleY: { from: 0.8, to: 1.3 },
+                            alpha: { from: 0.7, to: 1 },
+                            duration: 300,
+                            yoyo: true,
+                            repeat: -1
+                        });
+                    }
+
+                    // Techo sólido donde SOLO el jugador puede pararse (zombis no)
+                    let roofY = this.worldHeight - 80 - bHeight;
+                    let roof = this.add.rectangle(bx, roofY, bWidth + 20, 14, 0x263238);
+                    this.physics.add.existing(roof, true);
+                    // Solo colisión desde arriba (one-way platform) para poder trepar fácilmente
+                    roof.body.checkCollision.down = false;
+                    roof.body.checkCollision.left = false;
+                    roof.body.checkCollision.right = false;
+                    this.roofPlatforms.add(roof);
+
+                    this.buildings.push({ x: bx, roofY: roofY, width: bWidth });
+                });
+
+                // Autos destruidos con ventanas rotas y cubiertos de musgo
+                const carPositions = [350, 900, 1680, 2500, 3380, 4150];
+                carPositions.forEach(cx => {
+                    this.add.image(cx, this.worldHeight - 112, 'wrecked_car');
+                    let carCol = this.add.rectangle(cx, this.worldHeight - 102, 130, 44, 0x000000, 0);
+                    this.physics.add.existing(carCol, true);
+                    carCol.body.checkCollision.down = false;
+                    this.carPlatforms.add(carCol);
+                });
+            }
+
+            createHUD() {
+                const hudDepth = 100;
+
+                // --- PARTE SUPERIOR IZQUIERDA: VIDA DE ELLIS, ESTAMINA Y MUNICIÓN ---
+                this.add.text(20, 15, 'ELLIS (TÚ)', { fontSize: '14px', fontWeight: 'bold', fill: '#ffffff' }).setScrollFactor(0).setDepth(hudDepth);
+                // Fondo barra vida
+                this.add.rectangle(20, 35, 220, 18, 0x222222).setOrigin(0, 0).setScrollFactor(0).setDepth(hudDepth).setStrokeStyle(1, 0xffffff);
+                this.hpBar = this.add.rectangle(22, 37, 216, 14, 0x2e7d32).setOrigin(0, 0).setScrollFactor(0).setDepth(hudDepth);
+                this.hpText = this.add.text(130, 44, '100 / 100', { fontSize: '12px', fontWeight: 'bold', fill: '#ffffff' }).setOrigin(0.5).setScrollFactor(0).setDepth(hudDepth);
+
+                // Estamina debajo de la barra de vida
+                this.add.rectangle(20, 58, 220, 10, 0x222222).setOrigin(0, 0).setScrollFactor(0).setDepth(hudDepth).setStrokeStyle(1, 0x888888);
+                this.staminaBar = this.add.rectangle(22, 60, 216, 6, 0x0288d1).setOrigin(0, 0).setScrollFactor(0).setDepth(hudDepth);
+
+                // Munición e inventario en la parte izquierda
+                this.weaponText = this.add.text(20, 76, 'ARMA: PISTOLA | MUNICIÓN: 100 / 100', {
+                    fontSize: '14px',
+                    fontWeight: 'bold',
+                    fill: '#ffd54f'
+                }).setScrollFactor(0).setDepth(hudDepth);
+
+                this.invText = this.add.text(20, 96, '[1] Vendajes: 1  |  [3] Huesos: 1  |  Cuerpo a cuerpo: Llave', {
+                    fontSize: '12px',
+                    fill: '#e0e0e0'
+                }).setScrollFactor(0).setDepth(hudDepth);
+
+                // --- PARTE SUPERIOR DERECHA: BARRA DE VIDA DEL LOBO ---
+                this.add.text(980, 15, 'LOBO GUARDIÁN', { fontSize: '14px', fontWeight: 'bold', fill: '#80deea' }).setOrigin(1, 0).setScrollFactor(0).setDepth(hudDepth);
+                this.add.rectangle(760, 35, 220, 18, 0x222222).setOrigin(0, 0).setScrollFactor(0).setDepth(hudDepth).setStrokeStyle(1, 0x80deea);
+                this.wolfHpBar = this.add.rectangle(762, 37, 216, 14, 0x00acc1).setOrigin(0, 0).setScrollFactor(0).setDepth(hudDepth);
+                this.wolfHpText = this.add.text(870, 44, '100 / 100', { fontSize: '12px', fontWeight: 'bold', fill: '#ffffff' }).setOrigin(0.5).setScrollFactor(0).setDepth(hudDepth);
+
+                // Indicador de Día / Noche
+                this.timeCycleText = this.add.text(980, 62, 'CLIMA: DÍA GRIS (Pocos Zombis)', {
+                    fontSize: '13px',
+                    fontWeight: 'bold',
+                    fill: '#cfd8dc'
+                }).setOrigin(1, 0).setScrollFactor(0).setDepth(hudDepth);
+
+                // --- CONTADOR DE 10 SEGUNDOS EN EL TECHO (CENTRO SUPERIOR) ---
+                this.roofTimerContainer = this.add.container(500, 45).setScrollFactor(0).setDepth(hudDepth).setVisible(false);
+                let timerBg = this.add.rectangle(0, 0, 360, 50, 0x000000, 0.8).setStrokeStyle(2, 0xffca28);
+                this.roofTimerText = this.add.text(0, 0, 'EN EL TECHO: 10.0s PARA DISPERSAR ZOMBIS', {
+                    fontSize: '15px',
+                    fontWeight: 'bold',
+                    fill: '#ffca28'
+                }).setOrigin(0.5);
+                this.roofTimerContainer.add([timerBg, this.roofTimerText]);
+
+                // Mensajes flotantes de estado (curando, recogiendo, alertas)
+                this.statusMsg = this.add.text(500, 120, '', {
+                    fontSize: '16px',
+                    fontWeight: 'bold',
+                    fill: '#ffffff',
+                    backgroundColor: '#000000aa',
+                    padding: { x: 10, y: 5 }
+                }).setOrigin(0.5).setScrollFactor(0).setDepth(hudDepth).setVisible(false);
+            }
+
+            showFloatingStatus(msg, duration = 2000) {
+                this.statusMsg.setText(msg).setVisible(true);
+                if (this.statusTimer) this.statusTimer.remove();
+                this.statusTimer = this.time.delayedCall(duration, () => {
+                    this.statusMsg.setVisible(false);
+                });
+            }
+
+            // =========================================================================
+            // CREACIÓN DE LOBOS E INFECTADOS
+            // =========================================================================
+            spawnWolf(x, y) {
+                let wolf = this.wolves.create(x, y, 'wolf');
+                wolf.setCollideWorldBounds(true);
+                wolf.hp = 100;
+                wolf.maxHp = 100;
+                wolf.attackCooldown = 0;
+                return wolf;
+            }
+
+            populateWorldItems() {
+                const itemTypes = [
+                    { type: 'bandage', tex: 'item_bandage', label: 'Vendaje (+20 HP)' },
+                    { type: 'pistol', tex: 'item_pistol', label: 'Pistola (20 Daño)' },
+                    { type: 'ak47', tex: 'item_ak47', label: 'AK-47 (5 Daño / Rápida)' },
+                    { type: 'shotgun', tex: 'item_shotgun', label: 'Escopeta (50 Daño cercano / 10 lejano)' },
+                    { type: 'scar', tex: 'item_scar', label: 'SCAR (15 Daño)' },
+                    { type: 'bone', tex: 'item_bone', label: 'Hueso (Llama un Lobo)' },
+                    { type: 'axe', tex: 'item_axe', label: 'Hacha (45 Daño)' },
+                    { type: 'sword', tex: 'item_sword', label: 'Espada (55 Daño)' },
+                    { type: 'baton', tex: 'item_baton', label: 'Porra de Policía (35 Daño)' }
+                ];
+
+                for (let x = 320; x < this.worldWidth - 150; x += 240) {
+                    let choice = Phaser.Utils.Array.GetRandom(itemTypes);
+                    let item = this.items.create(x, this.worldHeight - 100, choice.tex);
+                    item.itemData = choice;
+                }
+            }
+
+            spawnZombieWave() {
+                // No generar si el jugador está a salvo en el techo tras los 10 segundos
+                if (this.playerStats.onRoof && this.playerStats.roofTimer >= 10) return;
+
+                // Más zombis en la noche, pocos en el día
+                let count = this.isNight ? Phaser.Math.Between(4, 6) : Phaser.Math.Between(1, 2);
+                const types = ['common', 'common', 'smoker', 'hunter', 'boomer', 'charger', 'jockey', 'spitter', 'witch', 'tank'];
+
+                for (let i = 0; i < count; i++) {
+                    let offset = Phaser.Math.Between(450, 750) * (Math.random() > 0.5 ? 1 : -1);
+                    let spawnX = Phaser.Math.Clamp(this.player.x + offset, 60, this.worldWidth - 60);
+                    let zType = Phaser.Utils.Array.GetRandom(types);
+                    // Hacer que Tank y Witch sean un poco más raros
+                    if ((zType === 'tank' || zType === 'witch') && Math.random() > 0.35) {
+                        zType = 'common';
+                    }
+                    this.createZombie(spawnX, this.worldHeight - 130, zType);
+                }
+            }
+
+            createZombie(x, y, type) {
+                const statsMap = {
+                    common:  { tex: 'zombie_common', hp: 60,  speed: 85,  dmg: 5 },
+                    smoker:  { tex: 'smoker',        hp: 250, speed: 75,  dmg: 5 },
+                    hunter:  { tex: 'hunter',        hp: 250, speed: 120, dmg: 10 },
+                    boomer:  { tex: 'boomer',        hp: 50,  speed: 70,  dmg: 5 },
+                    charger: { tex: 'charger',       hp: 300, speed: 90,  dmg: 20 },
+                    jockey:  { tex: 'jockey',        hp: 500, speed: 115, dmg: 5 },
+                    spitter: { tex: 'spitter',       hp: 100, speed: 80,  dmg: 5 },
+                    witch:   { tex: 'witch',         hp: 650, speed: 165, dmg: 30 },
+                    tank:    { tex: 'tank',          hp: 900, speed: 95,  dmg: 40 }
+                };
+
+                let cfg = statsMap[type] || statsMap.common;
+                let z = this.zombies.create(x, y, cfg.tex);
+                z.setCollideWorldBounds(true);
+                z.zType = type;
+                z.hp = cfg.hp;
+                z.maxHp = cfg.hp;
+                z.baseSpeed = cfg.speed;
+                z.dmg = cfg.dmg;
+                z.abilityCooldown = 0;
+                z.isAggro = (type !== 'witch'); // La Witch empieza pasiva hasta que te acercas o disparas
+                return z;
+            }
+
+            // =========================================================================
+            // MECÁNICAS DE COMBATE, CURACIÓN Y OBJETOS
+            // =========================================================================
+            shootWeapon(pointer) {
+                if (this.playerStats.isHealing || this.playerStats.stunTimer > 0 || this.playerStats.jockeyAttached) return;
+                if (this.playerStats.ammo <= 0) {
+                    this.showFloatingStatus('¡SIN MUNICIÓN! Usa Clic Derecho para golpear o recoge armas [E]', 1500);
+                    return;
+                }
+
+                this.playerStats.ammo--;
+                let worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+                let angle = Phaser.Math.Angle.Between(this.player.x, this.player.y - 10, worldPoint.x, worldPoint.y);
+                this.player.facing = Math.cos(angle) >= 0 ? 1 : -1;
+                this.player.setFlipX(this.player.facing === -1);
+
+                const w = this.playerStats.weapon;
+
+                if (w === 'shotgun') {
+                    // Escopeta: dispara 5 perdigones en abanico
+                    for (let i = -2; i <= 2; i++) {
+                        let spreadAngle = angle + (i * 0.08);
+                        let b = this.bullets.create(this.player.x + this.player.facing * 20, this.player.y - 10, 'bullet');
+                        b.damage = 10; // Si impactan los 5 perdigones de cerca = 50 de daño; si impacta 1 de lejos = 10 de daño
+                        b.isShotgunPellet = true;
+                        b.startX = this.player.x;
+                        this.physics.velocityFromRotation(spreadAngle, 750, b.body.velocity);
+                        this.time.delayedCall(600, () => { if (b.active) b.destroy(); });
+                    }
+                } else {
+                    let dmg = 20; // Pistola
+                    if (w === 'ak47') dmg = 5;
+                    if (w === 'scar') dmg = 15;
+
+                    let b = this.bullets.create(this.player.x + this.player.facing * 20, this.player.y - 10, 'bullet');
+                    b.damage = dmg;
+                    this.physics.velocityFromRotation(angle, 850, b.body.velocity);
+                    this.time.delayedCall(1200, () => { if (b.active) b.destroy(); });
+                }
+            }
+
+            meleeAttack() {
+                if (this.playerStats.isHealing || this.playerStats.stunTimer > 0) return;
+
+                // Efecto visual de corte/golpe
+                let slash = this.add.rectangle(this.player.x + this.player.facing * 35, this.player.y, 45, 30, 0xffffff, 0.5);
+                this.time.delayedCall(120, () => slash.destroy());
+
+                this.zombies.getChildren().forEach(z => {
+                    let dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, z.x, z.y);
+                    if (dist < 75) {
+                        this.damageZombie(z, this.playerStats.meleeDamage);
+                        // Empujar al zombi
+                        z.setVelocityX(this.player.facing * 250);
+                    }
+                });
+            }
+
+            onBulletHitZombie(bullet, zombie) {
+                if (!bullet.active || !zombie.active) return;
+                let finalDmg = bullet.damage;
+
+                // Si es escopeta a corta distancia, asegurar 50 de daño por perdigón directo
+                if (bullet.isShotgunPellet) {
+                    let dist = Math.abs(zombie.x - bullet.startX);
+                    finalDmg = dist < 130 ? 50 : 10;
+                }
+
+                bullet.destroy();
+                this.damageZombie(zombie, finalDmg);
+            }
+
+            damageZombie(zombie, amount) {
+                if (!zombie.active) return;
+                zombie.hp -= amount;
+                zombie.isAggro = true; // Despierta a la Witch si le disparan
+                zombie.setTint(0xff5252);
+                this.time.delayedCall(100, () => { if (zombie.active) zombie.clearTint(); });
+
+                if (zombie.hp <= 0) {
+                    // Habilidad especial del Boomer al morir: explota, atrae zombis y deja caer 2 zombis
+                    if (zombie.zType === 'boomer') {
+                        this.triggerBoomerExplosion(zombie.x, zombie.y);
+                    }
+                    // Liberar a Ellis si estaba atrapado por Smoker o Jockey
+                    if (this.playerStats.smokerGrabbedBy === zombie) this.playerStats.smokerGrabbedBy = null;
+                    if (this.playerStats.jockeyAttached === zombie) this.playerStats.jockeyAttached = null;
+
+                    zombie.destroy();
+                }
+            }
+
+            triggerBoomerExplosion(bx, by) {
+                let boom = this.add.circle(bx, by, 90, 0x76ff03, 0.6);
+                this.time.delayedCall(300, () => boom.destroy());
+
+                // Si explota cerca del jugador, atrae una horda hacia Ellis
+                if (Phaser.Math.Distance.Between(bx, by, this.player.x, this.player.y) < 130) {
+                    this.showFloatingStatus('¡Bilis de Boomer! ¡Zombis atraídos hacia ti!', 2500);
+                    for (let i = 0; i < 3; i++) {
+                        this.createZombie(this.player.x + (i % 2 === 0 ? 350 : -350), this.worldHeight - 130, 'common');
+                    }
+                }
+
+                // Cuando muere deja caer dos zombis
+                this.createZombie(bx - 20, by, 'common');
+                this.createZombie(bx + 20, by, 'common');
+            }
+
+            damagePlayer(amount, reason = '') {
+                if (this.playerStats.hp <= 0) return;
+                this.playerStats.hp = Math.max(0, this.playerStats.hp - amount);
+                this.player.setTint(0xff0000);
+                this.time.delayedCall(150, () => this.player.clearTint());
+
+                if (reason) this.showFloatingStatus(reason, 1800);
+
+                if (this.playerStats.hp <= 0) {
+                    this.showFloatingStatus('ELLIS HA CAÍDO. Reiniciando en 3 segundos...', 3000);
+                    this.time.delayedCall(3000, () => this.scene.restart());
+                }
+            }
+
+            onHazardHitGround(hazard, ground) {
+                if (hazard.hType === 'rock' || hazard.hType === 'car') {
+                    hazard.destroy();
+                }
+            }
+
+            onHazardHitPlayer(player, hazard) {
+                if (hazard.hType === 'rock' || hazard.hType === 'car') {
+                    this.damagePlayer(40, '¡Impactado por lanzamiento del Tank! (-40 HP)');
+                    hazard.destroy();
+                } else if (hazard.hType === 'acid') {
+                    // El charco de ácido quita 5 de vida cada segundo
+                    if (!hazard.lastTick || this.time.now - hazard.lastTick >= 1000) {
+                        hazard.lastTick = this.time.now;
+                        this.damagePlayer(5, '¡Ácido de Spitter! (-5 HP)');
+                    }
+                }
+            }
+
+            // =========================================================================
+            // BUCLE PRINCIPAL DE ACTUALIZACIÓN (UPDATE)
+            // =========================================================================
+            update(time, delta) {
+                if (this.playerStats.hp <= 0) return;
+
+                this.handleDayNightCycle(delta);
+                this.handlePlayerMovement(delta);
+                this.handleInteractionsAndHealing();
+                this.handleRoofMechanic(delta);
+                this.updateWolvesAI(time);
+                this.updateZombiesAI(time, delta);
+                this.updateHUD();
+            }
+
+            handleDayNightCycle(delta) {
+                this.dayNightTimer += delta;
+                if (this.dayNightTimer >= this.dayDuration) {
+                    this.dayNightTimer = 0;
+                    this.isNight = !this.isNight;
+                    if (this.isNight) {
+                        this.nightOverlay.setAlpha(0.45);
+                        this.timeCycleText.setText('CLIMA: NOCHE OSCURA (¡Horda Masiva!)').setFill('#ff5252');
+                        this.showFloatingStatus('¡CAE LA NOCHE! Aparecen muchos más zombis.', 2500);
+                    } else {
+                        this.nightOverlay.setAlpha(0);
+                        this.timeCycleText.setText('CLIMA: DÍA GRIS (Pocos Zombis)').setFill('#cfd8dc');
+                        this.showFloatingStatus('AMANECE. La actividad de los infectados disminuye.', 2500);
+                    }
+                }
+            }
+
+            handlePlayerMovement(delta) {
+                // Si está aturdido (por Hunter) o curándose
+                if (this.playerStats.stunTimer > 0) {
+                    this.playerStats.stunTimer -= delta;
+                    this.player.setVelocityX(0);
+                    return;
+                }
+
+                if (this.playerStats.isHealing) {
+                    this.player.setVelocityX(0);
+                    return;
+                }
+
+                // Si el Smoker lo está arrastrando
+                if (this.playerStats.smokerGrabbedBy && this.playerStats.smokerGrabbedBy.active) {
+                    let dir = Math.sign(this.playerStats.smokerGrabbedBy.x - this.player.x);
+                    this.player.setVelocityX(dir * 140);
+                    return;
+                }
+
+                // Si un Jockey está encima alterando sus movimientos
+                if (this.playerStats.jockeyAttached && this.playerStats.jockeyAttached.active) {
+                    let jockey = this.playerStats.jockeyAttached;
+                    jockey.x = this.player.x;
+                    jockey.y = this.player.y - 30;
+                    // Altera el movimiento de Ellis erráticamente
+                    this.player.setVelocityX(Math.sin(this.time.now * 0.01) * 180);
+
+                    // Derribar al Jockey con la tecla ESPACIO
+                    if (Phaser.Input.Keyboard.JustDown(this.keys.jump)) {
+                        jockey.y -= 40;
+                        jockey.setVelocityY(-250);
+                        this.playerStats.jockeyAttached = null;
+                        this.showFloatingStatus('¡Derribaste al Jockey!', 1500);
+                    }
+                    return;
+                }
+
+                // Correr (SHIFT) y caminar (A / D)
+                let isSprinting = this.keys.sprint.isDown && this.playerStats.stamina > 5;
+                let speed = isSprinting ? 290 : 175;
+
+                if (this.keys.left.isDown) {
+                    this.player.setVelocityX(-speed);
+                    this.player.facing = -1;
+                    this.player.setFlipX(true);
+                    if (isSprinting) this.playerStats.stamina = Math.max(0, this.playerStats.stamina - 0.35);
+                } else if (this.keys.right.isDown) {
+                    this.player.setVelocityX(speed);
+                    this.player.facing = 1;
+                    this.player.setFlipX(false);
+                    if (isSprinting) this.playerStats.stamina = Math.max(0, this.playerStats.stamina - 0.35);
+                } else {
+                    this.player.setVelocityX(0);
+                }
+
+                // Regeneración de estamina cuando no corre
+                if (!isSprinting || this.player.body.velocity.x === 0) {
+                    this.playerStats.stamina = Math.min(this.playerStats.maxStamina, this.playerStats.stamina + 0.25);
+                }
+
+                // Saltar y Escalar Edificios / Paredes / Coches con la tecla ESPACIO
+                let nearBuilding = this.buildings.some(b => Math.abs(this.player.x - b.x) < (b.width / 2 + 25) && this.player.y > b.roofY - 10);
+
+                if (this.keys.jump.isDown && nearBuilding) {
+                    // Escalar el edificio rápidamente hacia el techo
+                    this.player.setVelocityY(-260);
+                } else if (Phaser.Input.Keyboard.JustDown(this.keys.jump) && this.player.body.touching.down) {
+                    this.player.setVelocityY(-440);
+                }
+            }
+
+            handleInteractionsAndHealing() {
+                // Tecla E: Recoger armas, curas (vendajes), huesos o armas cuerpo a cuerpo
+                if (Phaser.Input.Keyboard.JustDown(this.keys.interact)) {
+                    let picked = false;
+                    this.items.getChildren().forEach(item => {
+                        if (!picked && Phaser.Math.Distance.Between(this.player.x, this.player.y, item.x, item.y) < 65) {
+                            picked = true;
+                            const d = item.itemData;
+                            if (d.type === 'bandage') {
+                                this.playerStats.bandages++;
+                            } else if (d.type === 'bone') {
+                                this.playerStats.bones++;
+                            } else if (['pistol', 'ak47', 'shotgun', 'scar'].includes(d.type)) {
+                                this.playerStats.weapon = d.type;
+                                this.playerStats.ammo = 100; // Recarga al máximo de 100 balas
+                            } else if (d.type === 'axe') {
+                                this.playerStats.meleeWeapon = 'Hacha';
+                                this.playerStats.meleeDamage = 45;
+                            } else if (d.type === 'sword') {
+                                this.playerStats.meleeWeapon = 'Espada';
+                                this.playerStats.meleeDamage = 55;
+                            } else if (d.type === 'baton') {
+                                this.playerStats.meleeWeapon = 'Porra Policía';
+                                this.playerStats.meleeDamage = 35;
+                            }
+                            this.showFloatingStatus(`Recogiste: ${d.label}`, 1800);
+                            item.destroy();
+                        }
+                    });
+                }
+
+                // Tecla 1: Curarse con vendaje (tarda 2 segundos y cura 20 de vida)
+                if (Phaser.Input.Keyboard.JustDown(this.keys.healSelf) && !this.playerStats.isHealing) {
+                    if (this.playerStats.bandages > 0 && this.playerStats.hp < this.playerStats.maxHp) {
+                        this.playerStats.isHealing = true;
+                        this.showFloatingStatus('Aplicando vendaje... (2 segundos)', 2000);
+                        this.time.delayedCall(2000, () => {
+                            if (this.playerStats.hp > 0) {
+                                this.playerStats.bandages--;
+                                this.playerStats.hp = Math.min(this.playerStats.maxHp, this.playerStats.hp + 20);
+                                this.playerStats.isHealing = false;
+                                this.showFloatingStatus('¡Curado +20 de vida!', 1500);
+                            }
+                        });
+                    } else if (this.playerStats.bandages <= 0) {
+                        this.showFloatingStatus('No tienes vendajes en tu inventario.', 1500);
+                    }
+                }
+
+                // Tecla Q: Curar a tu lobo
+                if (Phaser.Input.Keyboard.JustDown(this.keys.healWolf)) {
+                    let activeWolf = this.wolves.getChildren()[0];
+                    if (activeWolf && activeWolf.active) {
+                        if (this.playerStats.bandages > 0 && activeWolf.hp < activeWolf.maxHp) {
+                            this.playerStats.bandages--;
+                            activeWolf.hp = Math.min(activeWolf.maxHp, activeWolf.hp + 35);
+                            this.showFloatingStatus('¡Curaste a tu lobo guardián!', 1500);
+                        } else if (this.playerStats.bandages <= 0) {
+                            this.showFloatingStatus('Necesitas un vendaje para curar al lobo.', 1500);
+                        }
+                    }
+                }
+
+                // Tecla 3: Usar hueso para llamar a un nuevo lobo
+                if (Phaser.Input.Keyboard.JustDown(this.keys.callWolf)) {
+                    if (this.playerStats.bones > 0) {
+                        this.playerStats.bones--;
+                        this.spawnWolf(this.player.x - 40, this.player.y);
+                        this.showFloatingStatus('¡Un nuevo lobo guardián acude a protegerte!', 2000);
+                    } else {
+                        this.showFloatingStatus('No tienes huesos para llamar a un lobo.', 1500);
+                    }
+                }
+            }
+
+            // =========================================================================
+            // MECÁNICA DE EDIFICIOS Y CONTADOR DE 10 SEGUNDOS
+            // =========================================================================
+            handleRoofMechanic(delta) {
+                // Comprobar si Ellis sigue en el techo de algún edificio
+                let currentlyOnRoof = this.buildings.some(b =>
+                    Math.abs(this.player.x - b.x) <= (b.width / 2 + 15) &&
+                    this.player.y <= b.roofY + 5 &&
+                    this.player.body.touching.down
+                );
+
+                if (currentlyOnRoof) {
+                    this.playerStats.onRoof = true;
+                    this.playerStats.roofTimer += delta / 1000;
+                    let remaining = Math.max(0, 10 - this.playerStats.roofTimer).toFixed(1);
+
+                    this.roofTimerContainer.setVisible(true);
+                    if (this.playerStats.roofTimer < 10) {
+                        this.roofTimerText.setText(`EN EL TECHO: ${remaining}s PARA QUE SE VAYAN LOS ZOMBIS`);
+                    } else {
+                        this.roofTimerText.setText('¡ZONA DESPEJADA! LOS ZOMBIS SE HAN IDO');
+                        // Eliminar todos los zombis activos al cumplirse los 10 segundos
+                        if (this.zombies.countActive() > 0) {
+                            this.zombies.clear(true, true);
+                            this.showFloatingStatus('Los infectados perdieron tu rastro y abandonaron la calle.', 2500);
+                        }
+                    }
+                } else {
+                    // Si baja del edificio cuando el contador está activo, se reinicia
+                    if (this.playerStats.onRoof && this.playerStats.roofTimer > 0 && this.playerStats.roofTimer < 10) {
+                        this.showFloatingStatus('Bajaste del edificio: contador reiniciado.', 1800);
+                    }
+                    this.playerStats.onRoof = false;
+                    this.playerStats.roofTimer = 0;
+                    this.roofTimerContainer.setVisible(false);
+                }
+            }
+
+            // =========================================================================
+            // INTELIGENCIA ARTIFICIAL DE LOBOS GUARDIANES
+            // =========================================================================
+            updateWolvesAI(time) {
+                this.wolves.getChildren().forEach(wolf => {
+                    if (!wolf.active) return;
+
+                    // Buscar el zombi más cercano para defender a Ellis
+                    let nearestZombie = null;
+                    let minDist = 350;
+
+                    this.zombies.getChildren().forEach(z => {
+                        let d = Phaser.Math.Distance.Between(wolf.x, wolf.y, z.x, z.y);
+                        if (d < minDist) {
+                            minDist = d;
+                            nearestZombie = z;
+                        }
+                    });
+
+                    if (nearestZombie) {
+                        let dir = Math.sign(nearestZombie.x - wolf.x);
+                        wolf.setVelocityX(dir * 210);
+                        wolf.setFlipX(dir === -1);
+
+                        // Atacar zombi
+                        if (minDist < 48 && time - wolf.attackCooldown > 800) {
+                            wolf.attackCooldown = time;
+                            this.damageZombie(nearestZombie, 20);
+                        }
+                    } else {
+                        // Seguir fielmente a Ellis
+                        let distToPlayer = this.player.x - wolf.x;
+                        if (Math.abs(distToPlayer) > 75) {
+                            let dir = Math.sign(distToPlayer);
+                            wolf.setVelocityX(dir * 220);
+                            wolf.setFlipX(dir === -1);
+                        } else {
+                            wolf.setVelocityX(0);
+                        }
+                    }
+                });
+            }
+
+            // =========================================================================
+            // INTELIGENCIA ARTIFICIAL DE INFECTADOS ESPECIALES Y COMUNES
+            // =========================================================================
+            updateZombiesAI(time, delta) {
+                let activeWolf = this.wolves.getChildren()[0];
+
+                this.zombies.getChildren().forEach(z => {
+                    if (!z.active) return;
+
+                    // Elegir objetivo: Ellis o el Lobo Guardián si está más cerca
+                    let target = this.player;
+                    let distPlayer = Phaser.Math.Distance.Between(z.x, z.y, this.player.x, this.player.y);
+                    let distWolf = (activeWolf && activeWolf.active)
+                        ? Phaser.Math.Distance.Between(z.x, z.y, activeWolf.x, activeWolf.y)
+                        : 9999;
+
+                    if (distWolf < distPlayer && distWolf < 220) {
+                        target = activeWolf;
+                    }
+
+                    // Comportamiento de la Witch (se activa al acercarse o dispararle)
+                    if (z.zType === 'witch' && !z.isAggro) {
+                        if (distPlayer < 140) {
+                            z.isAggro = true;
+                            this.showFloatingStatus('¡HAS ASUSTADO A LA WITCH!', 2000);
+                        } else {
+                            z.setVelocityX(0);
+                            return;
+                        }
+                    }
+
+                    // Si Ellis está arriba en el techo de un edificio, los zombis rodean la base del edificio sin poder subir
+                    if (this.playerStats.onRoof && target === this.player) {
+                        let patrolOffset = Math.sin(time * 0.002 + z.x) * 90;
+                        let targetX = this.player.x + patrolOffset;
+                        let dir = Math.sign(targetX - z.x);
+                        z.setVelocityX(dir * z.baseSpeed);
+                        z.setFlipX(dir === -1);
+                        return;
+                    }
+
+                    let dir = Math.sign(target.x - z.x);
+                    z.setFlipX(dir === -1);
+
+                    // HABILIDADES ESPECIALES DE CADA INFECTADO
+                    switch (z.zType) {
+                        case 'smoker':
+                            if (distPlayer < 240 && !this.playerStats.smokerGrabbedBy && time > z.abilityCooldown) {
+                                this.playerStats.smokerGrabbedBy = z;
+                                z.abilityCooldown = time + 6000;
+                                this.showFloatingStatus('¡Un Smoker te atrapó con su lengua!', 2000);
+                                this.time.delayedCall(2500, () => {
+                                    if (this.playerStats.smokerGrabbedBy === z) this.playerStats.smokerGrabbedBy = null;
+                                });
+                            }
+                            z.setVelocityX(dir * z.baseSpeed);
+                            break;
+
+                        case 'hunter':
+                            if (distPlayer < 220 && distPlayer > 60 && z.body.touching.down && time > z.abilityCooldown) {
+                                z.setVelocity(dir * 340, -320);
+                                z.abilityCooldown = time + 3500;
+                            } else if (z.body.touching.down) {
+                                z.setVelocityX(dir * z.baseSpeed);
+                            }
+                            // Si cae encima de Ellis lo aturde por 1 segundo
+                            if (distPlayer < 42 && !z.body.touching.down && this.playerStats.stunTimer <= 0) {
+                                this.playerStats.stunTimer = 1000;
+                                this.damagePlayer(10, '¡Hunter saltó encima y te aturdió 1 segundo!');
+                            }
+                            break;
+
+                        case 'charger':
+                            if (distPlayer < 280 && time > z.abilityCooldown) {
+                                z.isCharging = true;
+                                z.chargeDir = dir;
+                                z.abilityCooldown = time + 4500;
+                                this.time.delayedCall(1200, () => { if (z.active) z.isCharging = false; });
+                            }
+                            if (z.isCharging) {
+                                z.setVelocityX(z.chargeDir * 360);
+                                if (distPlayer < 48) {
+                                    z.isCharging = false;
+                                    this.player.setVelocity(z.chargeDir * 300, -250);
+                                    this.damagePlayer(20, '¡Charger te embistió y derribó! (-20 HP)');
+                                }
+                            } else {
+                                z.setVelocityX(dir * z.baseSpeed);
+                            }
+                            break;
+
+                        case 'jockey':
+                            if (distPlayer < 150 && z.body.touching.down && !this.playerStats.jockeyAttached && time > z.abilityCooldown) {
+                                z.setVelocity(dir * 260, -280);
+                                z.abilityCooldown = time + 4000;
+                            } else {
+                                z.setVelocityX(dir * z.baseSpeed);
+                            }
+                            if (distPlayer < 40 && !this.playerStats.jockeyAttached && time > z.abilityCooldown - 3500) {
+                                this.playerStats.jockeyAttached = z;
+                                this.showFloatingStatus('¡Jockey encima! Presiona [ESPACIO] para derribarlo', 2500);
+                            }
+                            break;
+
+                        case 'spitter':
+                            z.setVelocityX(dir * z.baseSpeed);
+                            if (distPlayer < 260 && time > z.abilityCooldown) {
+                                z.abilityCooldown = time + 5000;
+                                let pool = this.hazards.create(this.player.x, this.worldHeight - 85, 'acid_pool');
+                                pool.hType = 'acid';
+                                this.time.delayedCall(6000, () => { if (pool.active) pool.destroy(); });
+                            }
+                            break;
+
+                        case 'tank':
+                            z.setVelocityX(dir * z.baseSpeed);
+                            if (distPlayer < 420 && distPlayer > 110 && time > z.abilityCooldown) {
+                                z.abilityCooldown = time + 3800;
+                                // Lanza piedra del suelo o auto destruido
+                                let projTex = Math.random() > 0.5 ? 'rock' : 'wrecked_car';
+                                let proj = this.hazards.create(z.x, z.y - 30, projTex);
+                                proj.hType = projTex === 'rock' ? 'rock' : 'car';
+                                if (projTex === 'wrecked_car') proj.setScale(0.45);
+                                proj.setVelocity(dir * 380, -240);
+                            }
+                            break;
+
+                        default:
+                            z.setVelocityX(dir * z.baseSpeed);
+                            break;
+                    }
+
+                    // Ataque cuerpo a cuerpo de zombis a Ellis o al Lobo Guardián
+                    let distToTarget = Phaser.Math.Distance.Between(z.x, z.y, target.x, target.y);
+                    if (distToTarget < 45 && (!z.lastMelee || time - z.lastMelee > 1000)) {
+                        z.lastMelee = time;
+                        if (target === this.player) {
+                            this.damagePlayer(z.dmg);
+                        } else if (target === activeWolf && activeWolf.active) {
+                            activeWolf.hp = Math.max(0, activeWolf.hp - z.dmg);
+                            activeWolf.setTint(0xff5252);
+                            this.time.delayedCall(120, () => { if (activeWolf.active) activeWolf.clearTint(); });
+                            if (activeWolf.hp <= 0) {
+                                this.showFloatingStatus('¡Tu lobo ha caído! Usa un hueso [3] para llamar a otro.', 2500);
+                                activeWolf.destroy();
+                            }
+                        }
+                    }
+                });
+            }
+
+            updateHUD() {
+                // Vida y estamina de Ellis
+                let hpPercent = this.playerStats.hp / this.playerStats.maxHp;
+                this.hpBar.width = 216 * hpPercent;
+                this.hpText.setText(`${this.playerStats.hp} / ${this.playerStats.maxHp}`);
+
+                let stamPercent = this.playerStats.stamina / this.playerStats.maxStamina;
+                this.staminaBar.width = 216 * stamPercent;
+
+                // Munición e inventario
+                const weaponNames = {
+                    pistol: 'PISTOLA (20 Daño)',
+                    ak47: 'AK-47 (5 Daño)',
+                    shotgun: 'ESCOPETA (50/10 Daño)',
+                    scar: 'SCAR (15 Daño)'
+                };
+                this.weaponText.setText(`ARMA: ${weaponNames[this.playerStats.weapon]} | MUNICIÓN: ${this.playerStats.ammo} / 100`);
+                this.invText.setText(`[1] Vendajes: ${this.playerStats.bandages}  |  [3] Huesos: ${this.playerStats.bones}  |  Cuerpo a cuerpo: ${this.playerStats.meleeWeapon}`);
+
+                // Barra de vida del Lobo Guardián
+                let activeWolf = this.wolves.getChildren()[0];
+                if (activeWolf && activeWolf.active) {
+                    let wPercent = activeWolf.hp / activeWolf.maxHp;
+                    this.wolfHpBar.width = 216 * wPercent;
+                    this.wolfHpText.setText(`${activeWolf.hp} / ${activeWolf.maxHp}`);
+                } else {
+                    this.wolfHpBar.width = 0;
+                    this.wolfHpText.setText('0 / 100 (Sin Lobo)');
+                }
+            }
+        }
+
+        // =========================================================================
+        // CONFIGURACIÓN GLOBAL DE PHASER 3
+        // =========================================================================
+        const config = {
+            type: Phaser.AUTO,
+            width: 1000,
+            height: 650,
+            parent: 'game-container',
+            physics: {
+                default: 'arcade',
+                arcade: {
+                    gravity: { y: 950 },
+                    debug: false
+                }
+            },
+            scene: [IntroScene, GameScene]
+        };
+
+        const game = new Phaser.Game(config);
+    </script>
+</body>
+</html>
